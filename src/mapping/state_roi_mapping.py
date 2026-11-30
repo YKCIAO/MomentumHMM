@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from src.hmm.gaussian_runner import preprocess_continuous_data
+from src.utils.provenance import read_json, verify_digest, input_provenance
 from src.utils.io_utils import ensure_dir, load_npy, load_npz
 
 def load_roi_mapping(
@@ -40,7 +41,12 @@ def load_roi_mapping(
             "ROI mapping file must contain a 'Label' column."
         )
 
-    df["Label"] = df["Label"].astype(int)
+    labels = pd.to_numeric(df["Label"], errors="raise")
+    if labels.isna().any() or not np.equal(labels, np.floor(labels)).all():
+        raise ValueError("ROI labels must be integers.")
+    df["Label"] = labels.astype(int)
+    if len(df) != n_rois or set(df["Label"]) != set(range(1, n_rois + 1)):
+        raise ValueError("ROI mapping must contain each label 1..n_rois exactly once.")
 
     df["roi_index"] = (
         df["Label"] - 1
@@ -94,6 +100,9 @@ def reconstruct_state_array(
     using explicit sequence metadata.
     """
 
+    pairs = list(zip(sequence_subject_ids, sequence_roi_ids))
+    if len(pairs) != len(lengths) or len(pairs) != n_subjects * n_rois or set(pairs) != {(s, r) for s in range(n_subjects) for r in range(n_rois)}:
+        raise ValueError("Invalid subject-ROI sequence grid.")
     state_3d = np.full(
         (
             n_subjects,
@@ -175,7 +184,11 @@ def compute_state_roi_mapping(
     if not hmm_path.exists():
         raise FileNotFoundError(hmm_path)
 
+    meta = read_json(hmm_dir / "hmm_meta.json")
+    verify_digest(hmm_path, meta.get("results_sha256"))
     hmm = load_npz(hmm_path)
+    if int(hmm["FO"].shape[1]) != k_value:
+        raise ValueError("Selected K does not match result.")
 
     if model_family == "categorical":
         symbolic_run_name = run_dir.parent.name
@@ -199,6 +212,9 @@ def compute_state_roi_mapping(
         if not sequence_path.exists():
             raise FileNotFoundError(sequence_path)
 
+        source = meta["source_provenance"]
+        verify_digest(symbolic_path, source.get("symbolic_sha256"))
+        verify_digest(sequence_path, source.get("sequence_sha256"))
         symbolic = load_npz(symbolic_path)
         sequence = load_npz(sequence_path)
 
@@ -231,6 +247,8 @@ def compute_state_roi_mapping(
                 "sequence_layout='subject_roi'."
             )
 
+        if any(meta.get(k) != v for k, v in input_provenance(cfg).items()):
+            raise ValueError("Gaussian input/preprocessing does not match training.")
         raw_data = load_npy(
             cfg.paths.input_data
         )
