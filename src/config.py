@@ -24,7 +24,7 @@ class PreprocessConfig:
     smooth: bool
     smooth_window: int
     center_diff_on_diff_series: bool
-    fill_first_diff: Literal["zero", "repeat"]
+    fill_first_diff: Literal["zero", "repeat", "drop"]
 
     # Optional temporal harmonization branch.
     # Applied BEFORE smoothing and standardization.
