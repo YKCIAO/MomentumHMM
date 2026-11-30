@@ -21,9 +21,9 @@ def normalize_id(x, remove_suffix=None):
     return x
 
 
-def load_mat_file(mat_path):
+def load_mat_file(mat_path, expected_shape=(278, 478)):
     """
-    Load one .mat file and return a numpy array of shape (278, 478).
+    Load one .mat file and return an array of expected_shape.
     Supports both traditional MAT and v7.3 MAT files.
     """
     # First try scipy.io.loadmat
@@ -33,9 +33,9 @@ def load_mat_file(mat_path):
             if key.startswith("__"):
                 continue
             if isinstance(value, np.ndarray):
-                if value.shape == (278, 478):
+                if value.shape == expected_shape:
                     return value.astype(np.float32)
-                elif value.shape == (478, 278):
+                elif value.shape == expected_shape[::-1]:
                     return value.T.astype(np.float32)
 
     except NotImplementedError:
@@ -50,17 +50,17 @@ def load_mat_file(mat_path):
                 value = f[key]
                 if isinstance(value, h5py.Dataset):
                     arr = np.array(value)
-                    if arr.shape == (278, 478):
+                    if arr.shape == expected_shape:
                         return arr.astype(np.float32)
-                    elif arr.shape == (478, 278):
+                    elif arr.shape == expected_shape[::-1]:
                         return arr.T.astype(np.float32)
     except Exception as e:
         raise RuntimeError(f"Failed to load {mat_path}: {e}")
 
-    raise ValueError(f"No valid 278x478 matrix found in {mat_path}")
+    raise ValueError(f"No valid matrix of shape {expected_shape} found in {mat_path}")
 
 
-def build_dataset(mat_dir, excel_path, output_dir, mat_pattern="*.mat",remove_suffix=None):
+def build_dataset(mat_dir, excel_path, output_dir, mat_pattern="*.mat",remove_suffix=None, expected_shape=(278, 478)):
     os.makedirs(output_dir, exist_ok=True)
 
     # ---------- Read Excel ----------
@@ -79,6 +79,8 @@ def build_dataset(mat_dir, excel_path, output_dir, mat_pattern="*.mat",remove_su
         sid = row["ID"]
         if sid is None:
             continue
+        if sid in meta_dict:
+            raise ValueError(f"Duplicate metadata ID: {sid}")
         meta_dict[sid] = {
             "Age": row["Age"],
             "Gender": row["Gender"]
@@ -106,10 +108,10 @@ def build_dataset(mat_dir, excel_path, output_dir, mat_pattern="*.mat",remove_su
             continue
 
         try:
-            ts = load_mat_file(mat_path)
+            ts = load_mat_file(mat_path, expected_shape=expected_shape)
 
-            if ts.shape != (278, 478):
-                raise ValueError(f"Final shape is {ts.shape}, expected (278, 478)")
+            if ts.shape != expected_shape:
+                raise ValueError(f"Final shape is {ts.shape}, expected {expected_shape}")
 
             all_data.append(ts)
             ids.append(subj_id)
@@ -129,6 +131,8 @@ def build_dataset(mat_dir, excel_path, output_dir, mat_pattern="*.mat",remove_su
         raise RuntimeError("No valid subject data were loaded.")
 
     # ---------- Stack ----------
+    if len(set(ids)) != len(ids):
+        raise ValueError("Duplicate subject IDs among matched input files.")
     X = np.stack(all_data, axis=0).astype(np.float32)   # [N, 278, 478]
     ids = np.array(ids, dtype=object)
     ages = np.array(ages)
