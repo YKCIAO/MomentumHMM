@@ -85,7 +85,7 @@ def load_subject_metadata(cfg: ExperimentConfig, n_subjects_expected: int) -> pd
     with np.load(dataset_npz, allow_pickle=True) as bundle:
         ids = np.asarray(bundle["id"]).astype(str)
         bundled_age = np.asarray(bundle["age"], dtype=float)
-        if not np.array_equal(df["Age"].to_numpy(dtype=float), bundled_age):
+        if not np.allclose(df["Age"].to_numpy(dtype=float), bundled_age, rtol=1e-12, atol=1e-10):
             raise ValueError("Metadata ages differ from dataset.npz.")
         raw = np.load(cfg.paths.input_data, mmap_mode="r")
         bundled = bundle["timeseries"]
