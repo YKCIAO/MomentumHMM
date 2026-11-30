@@ -228,6 +228,7 @@ def run_single_hmm_task(
     save_json(
         out_dir / "hmm_meta.json",
         {
+            "model_type": "CategoricalHMM",
             "symbolic_source_dir": str(symbolic_dir),
             "n_hidden_states": n_hidden_states,
             "n_iter": hmm_cfg["n_iter"],
