@@ -100,10 +100,11 @@ def compute_age_relevance_score(
         # ---------- FO ----------
         fo_values = FO[:, state_idx]
 
-        if np.std(fo_values) > 1e-12:
+        valid_fo = np.isfinite(age) & np.isfinite(fo_values)
+        if valid_fo.sum() >= 4 and np.std(age[valid_fo]) > 1e-12 and np.std(fo_values[valid_fo]) > 1e-12:
             r_fo, _ = pearsonr(
-                age,
-                fo_values,
+                age[valid_fo],
+                fo_values[valid_fo],
             )
         else:
             r_fo = 0.0
@@ -112,8 +113,8 @@ def compute_age_relevance_score(
 
         # ---------- MDT ----------
         mdt_values = MDT[:, state_idx]
-        valid = np.isfinite(mdt_values) & (mdt_values > 0)
-        if valid.sum() >= 4 and np.std(mdt_values[valid]) > 1e-12:
+        valid = np.isfinite(age) & np.isfinite(mdt_values) & (mdt_values > 0)
+        if valid.sum() >= 4 and np.std(age[valid]) > 1e-12 and np.std(mdt_values[valid]) > 1e-12:
 
             r_mdt, _ = pearsonr(
                 age[valid],
