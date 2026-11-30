@@ -46,6 +46,23 @@ class CoreValidation(unittest.TestCase):
         x = np.array([[[1., 3., 2.]]])
         np.testing.assert_array_equal(first_difference(x, "drop"), [[[2., -1.]]])
 
+    def test_matched_preprocessing(self):
+        from types import SimpleNamespace
+        from src.pipeline.preprocessing_pipeline import build_symbolic_representation
+        from src.hmm.gaussian_runner import preprocess_continuous_data
+        x = np.random.default_rng(9).normal(size=(2, 3, 44))
+        settings = dict(standardize_method="zscore", smooth=False, smooth_window=3,
+                        center_diff_on_diff_series=True, fill_first_diff="drop",
+                        downsample=True, source_tr_seconds=.8, target_tr_seconds=2.2,
+                        resample_max_denominator=1000)
+        a = build_symbolic_representation(x, deviation_threshold=1., momentum_threshold=1., **settings)
+        b, db, meta = preprocess_continuous_data(x, SimpleNamespace(preprocess=SimpleNamespace(**settings)))
+        np.testing.assert_allclose(a["x_std"], b)
+        np.testing.assert_allclose(a["dx_std"], db)
+        self.assertEqual(b.shape[-1], 15)
+        self.assertEqual(meta["n_timepoints_observed"], 15)
+        self.assertEqual(a["lengths"].sum(), 2*3*15)
+
     def test_fit(self):
         rng = np.random.default_rng(11)
         obs = rng.integers(0, 4, size=(400, 1))
