@@ -68,7 +68,11 @@ def preprocess_continuous_data(
     else:
         dx_std = dx
 
+    if cfg.preprocess.fill_first_diff == "drop":
+        x_std = x_std[..., 1:]
+
     meta = {
+        "n_timepoints_observed": int(x_std.shape[-1]),
         "n_timepoints_input": n_timepoints_input,
         "n_timepoints_after_resampling": n_timepoints_after_resampling,
     }
@@ -521,6 +525,7 @@ def fit_all_gaussian_hmm_runs_parallel(
 
     temporal_meta = {
         **input_provenance(cfg),
+        "n_timepoints_observed": continuous["n_timepoints_observed"],
         "n_timepoints_input": continuous[
             "n_timepoints_input"
         ],
