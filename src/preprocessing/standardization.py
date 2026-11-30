@@ -15,6 +15,8 @@ def _safe_mad(x: np.ndarray) -> float:
 
 
 def standardize_1d(x: np.ndarray, method: str) -> np.ndarray:
+    if not np.isfinite(x).all() or np.std(x) <= 1e-12:
+        raise ValueError("Nonfinite or constant sequence before standardization.")
     if method == "zscore":
         mu = np.mean(x)
         sd = _safe_std(x)
