@@ -12,13 +12,13 @@
   "preprocess": {
     "standardize_method": "zscore",
     "downsample": false,
-    "source_tr_seconds": 2,
-    "target_tr_seconds": 2,
+    "source_tr_seconds": 2.2,
+    "target_tr_seconds": 2.2,
     "resample_max_denominator": 1000,
     "smooth": true,
     "smooth_window": 3,
     "center_diff_on_diff_series": true,
-    "fill_first_diff": "zero"
+    "fill_first_diff": "drop"
   },
   "symbolic": {
     "deviation_thresholds": [
@@ -58,7 +58,7 @@
     "age_top_k": 3,
     "min_state_fo": 0.01,
     "short_mdt_threshold": 1.1,
-    "model_family": "gaussian",
+    "model_family": "categorical",
     "selected_run_dir": ""
   },
   "visualization": {
