@@ -4,6 +4,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 import os
+from src.utils.provenance import input_provenance, require_new_run, file_digest
 
 import numpy as np
 import pandas as pd
@@ -216,7 +217,7 @@ def _compute_whole_brain_subject_metrics(
         (n_subjects, n_hidden_states),
         dtype=np.float64,
     )
-    mdt = np.zeros_like(fo)
+    mdt = np.full_like(fo, np.nan)
     visits = np.zeros(
         (n_subjects, n_hidden_states),
         dtype=np.int64,
@@ -263,6 +264,7 @@ def run_single_gaussian_hmm_task(
     metadata_df = pd.DataFrame(metadata_records)
     out_root = Path(out_root_str)
 
+    require_new_run(out_root / f"K_{n_hidden_states}")
     model = fit_gaussian_hmm(
         obs=obs,
         lengths=lengths,
@@ -279,6 +281,7 @@ def run_single_gaussian_hmm_task(
         model,
         obs,
         lengths,
+        save_posterior=save_posterior,
     )
 
     state_seqs = split_sequence_by_lengths(
@@ -381,6 +384,8 @@ def run_single_gaussian_hmm_task(
             row[f"MDT_state_{state_idx}"] = float(
                 metrics["MDT"][subj_idx, state_idx]
             )
+            row[f"MDT_seconds_state_{state_idx}"] = metrics["MDT"][subj_idx, state_idx] * temporal_meta["effective_tr_seconds"]
+            row[f"VisitRate_state_{state_idx}"] = metrics["Visits"][subj_idx, state_idx] / (subject_total_timepoints * temporal_meta["effective_tr_seconds"])
             row[f"Visits_state_{state_idx}"] = int(
                 metrics["Visits"][subj_idx, state_idx]
             )
@@ -432,6 +437,8 @@ def run_single_gaussian_hmm_task(
             ],
             "verbose": gaussian_cfg["verbose"],
             "logprob": float(decoded["logprob"]),
+            **decoded["fit_diagnostics"],
+            "results_sha256": file_digest(out_dir / "hmm_results.npz"),
             "n_subjects": n_subjects,
             "n_sequences": int(len(lengths)),
             "n_rois": int(n_rois),
@@ -513,6 +520,7 @@ def fit_all_gaussian_hmm_runs_parallel(
     }
 
     temporal_meta = {
+        **input_provenance(cfg),
         "n_timepoints_input": continuous[
             "n_timepoints_input"
         ],
