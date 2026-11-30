@@ -22,12 +22,12 @@ def save_json(path: str | Path, obj: Dict[str, Any]) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(obj, f, indent=2, ensure_ascii=False)
+        json.dump(obj, f, indent=2, ensure_ascii=False, allow_nan=False)
 
 
 def load_npz(path: str | Path) -> dict:
-    data = np.load(path, allow_pickle=True)
-    return {k: data[k] for k in data.files}
+    with np.load(path, allow_pickle=True) as data:
+        return {k: data[k] for k in data.files}
 
 
 def ensure_dir(path: str | Path) -> Path:
