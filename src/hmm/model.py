@@ -19,6 +19,7 @@ def fit_categorical_hmm(
         tol=tol,
         random_state=random_state,
         verbose=verbose,
+        n_features=9,
         init_params="ste",
         params="ste",
     )
