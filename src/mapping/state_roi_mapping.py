@@ -656,7 +656,7 @@ def compute_state_roi_mapping(
         .transform(minmax_within_state)
     )
 
-    # Composite regional-expression score.
+    # Exploratory composite score; occupancy is the primary spatial measure.
     occupancy_weight = 0.40
     deviation_weight = 0.30
     momentum_weight = 0.30
@@ -682,7 +682,7 @@ def compute_state_roi_mapping(
             full_df["state"] == state_idx
         ].copy()
 
-        # Primary result: Top ROIs with the strongest overall state expression.
+        # Exploratory composite ranking.
         top_composite = (
             tmp
             .sort_values(
@@ -709,20 +709,15 @@ def compute_state_roi_mapping(
             top_composite
         )
 
-        # Diagnostic tables retained for interpretation.
+        # Primary occupancy ranking; ties use ROI index only.
         top_occ = (
             tmp
             .sort_values(
                 [
                     "state_roi_occupancy",
-                    "mean_abs_deviation",
-                    "mean_abs_momentum",
+                    "roi_index",
                 ],
-                ascending=[
-                    False,
-                    False,
-                    False,
-                ],
+                ascending=[False, True],
             )
             .head(top_n)
             .copy()
@@ -938,6 +933,10 @@ def compute_state_roi_mapping(
         index=False,
     )
 
+    if not np.allclose(full_df.groupby("roi_index")["state_roi_occupancy"].sum(), 1):
+        raise ValueError("ROI occupancy does not sum to one.")
+    top_occupancy_df.to_csv(output_dir / "top_occupancy_rois_per_state.csv", index=False)
+
     top_composite_df.to_csv(
         output_dir / "top_composite_rois_per_state.csv",
         index=False,
@@ -954,7 +953,7 @@ def compute_state_roi_mapping(
             index=False,
         )
 
-        # Main human-readable result.
+        # Exploratory composite ranking.
         top_composite_df.to_excel(
             writer,
             sheet_name="TopCompositeROI",
