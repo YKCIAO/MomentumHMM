@@ -53,12 +53,13 @@
       "non_fragmented_state_fraction": 2
     },
     "normalize_scores_across_runs": true,
-    "quality_weight": 0.8,
-    "age_weight": 0.2,
+    "quality_weight": 1,
+    "age_weight": 0,
     "age_top_k": 3,
     "min_state_fo": 0.01,
     "short_mdt_threshold": 1.1,
-    "model_family": "gaussian"
+    "model_family": "gaussian",
+    "selected_run_dir": ""
   },
   "visualization": {
     "dpi": 300,
