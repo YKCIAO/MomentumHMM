@@ -13,6 +13,7 @@ from src.symbolic.encoding import pair_to_fixed_category
 from src.symbolic.sequence_builder import flatten_subject_roi_as_observation_sequence
 from src.symbolic.thresholding import trinarize
 from src.utils.io_utils import ensure_dir, save_json, save_npz
+from src.utils.provenance import input_provenance, file_digest
 from src.utils.validation import ensure_3d, validate_threshold
 
 
@@ -107,6 +108,7 @@ def exhaustive_symbolic_search(
 
     out_root = ensure_dir(cfg.paths.symbolic_output_root)
     records = []
+    provenance = input_provenance(cfg)
 
     for deviation_threshold in cfg.symbolic.deviation_thresholds:
         for momentum_threshold in cfg.symbolic.momentum_thresholds:
@@ -116,7 +118,10 @@ def exhaustive_symbolic_search(
                 f"__mom_{momentum_threshold:.4f}"
             )
 
-            out_dir = ensure_dir(out_root / tag)
+            out_dir = out_root / tag
+            if out_dir.exists():
+                raise FileExistsError(f"Symbolic run already exists: {out_dir}. Use a fresh output root.")
+            out_dir = ensure_dir(out_dir)
 
             result = build_symbolic_representation(
                 data=data,
@@ -157,7 +162,9 @@ def exhaustive_symbolic_search(
             )
 
             meta = {
-                "preprocess": asdict(cfg.preprocess),
+                **provenance,
+                "sequence_sha256": file_digest(out_dir / "hmm_ready_sequence.npz"),
+                "symbolic_sha256": file_digest(out_dir / "symbolic_outputs.npz"),
                 "temporal_sampling": {
                     "n_timepoints_input": result["n_timepoints_input"],
                     "n_timepoints_after_resampling": result[
