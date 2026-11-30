@@ -63,6 +63,13 @@ def score_all_hmm_runs(cfg: ExperimentConfig) -> None:
         hmm_file = run_dir / "hmm_results.npz"
         meta = read_json(run_dir / "hmm_meta.json")
         verify_digest(hmm_file, meta.get("results_sha256"))
+        expected_type = {"categorical": "CategoricalHMM", "gaussian": "GaussianHMM"}[cfg.score.model_family]
+        if meta.get("model_type") != expected_type:
+            raise ValueError(f"Model family mismatch: {run_dir}")
+        if cfg.score.model_family == "gaussian":
+            for key in ("sequence_layout", "observation_mode", "covariance_type"):
+                if meta.get(key) != getattr(cfg.gaussian_hmm, key):
+                    raise ValueError(f"Gaussian {key} mismatch: {run_dir}")
         source = meta.get("source_provenance", meta)
         if any(source.get(k) != v for k, v in provenance.items()):
             raise ValueError(f"Run input/preprocessing differs from current configuration: {run_dir}")
@@ -167,6 +174,8 @@ def score_all_hmm_runs(cfg: ExperimentConfig) -> None:
             "for scoring."
         )
 
+    if cfg.score.model_family == "gaussian" and any(cfg.score.weights.get(k, 0) != 0 for k in ("observation_entropy", "used_observation_fraction")):
+        raise ValueError("Categorical-only metrics cannot be weighted in Gaussian scoring.")
     if cfg.score.normalize_scores_across_runs:
         metric_rows_for_scoring = (
             minmax_normalize_metric_table(metric_rows)
