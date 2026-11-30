@@ -12,13 +12,20 @@ def compute_subject_level_metrics(
     n_hidden_states: int,
 ) -> dict:
 
+    if len(state_seqs) != n_subjects * n_rois or len(sequence_subject_ids) != len(state_seqs) or len(sequence_roi_ids) != len(state_seqs):
+        raise ValueError("Incomplete subject-ROI sequence grid.")
+    pairs = set(zip(sequence_subject_ids, sequence_roi_ids))
+    if pairs != {(s, r) for s in range(n_subjects) for r in range(n_rois)}:
+        raise ValueError("Duplicate or invalid subject-ROI index.")
+    if len({len(seq) for seq in state_seqs}) != 1 or any(len(seq) == 0 or np.any((seq < 0) | (seq >= n_hidden_states)) for seq in state_seqs):
+        raise ValueError("Invalid state sequence or unequal lengths.")
     fo_roi = np.zeros(
         (n_subjects, n_rois, n_hidden_states),
         dtype=np.float64,
     )
 
-    mdt_roi = np.zeros(
-        (n_subjects, n_rois, n_hidden_states),
+    mdt_roi = np.full(
+        (n_subjects, n_rois, n_hidden_states), np.nan,
         dtype=np.float64,
     )
 
@@ -63,8 +70,8 @@ def compute_subject_level_metrics(
 
     # Subject-level MDT:
     # pool all ROI-internal dwell episodes first
-    mdt_subject = np.zeros(
-        (n_subjects, n_hidden_states),
+    mdt_subject = np.full(
+        (n_subjects, n_hidden_states), np.nan,
         dtype=np.float64,
     )
 
@@ -85,6 +92,10 @@ def compute_subject_level_metrics(
         axis=1,
     )
 
+    if not np.allclose(fo_subject.sum(axis=1), 1):
+        raise ValueError("FO does not sum to one.")
+    if not np.allclose(fo_subject * n_rois * len(state_seqs[0]), np.nan_to_num(mdt_subject) * visits_subject):
+        raise ValueError("FO/MDT/Visits identity failed.")
     return {
         "FO": fo_subject,
         "MDT": mdt_subject,
