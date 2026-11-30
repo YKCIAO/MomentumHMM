@@ -38,7 +38,7 @@ def resample_timeseries(
             f"Expected 3D data (subjects, rois, time), got shape {x.shape}."
         )
 
-    if source_tr_seconds <= 0 or target_tr_seconds <= 0:
+    if not np.isfinite([source_tr_seconds, target_tr_seconds]).all() or source_tr_seconds <= 0 or target_tr_seconds <= 0:
         raise ValueError("TR values must be positive.")
 
     if max_denominator < 1:
