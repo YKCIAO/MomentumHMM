@@ -84,6 +84,9 @@ def load_subject_metadata(cfg: ExperimentConfig, n_subjects_expected: int) -> pd
         raise ValueError("dataset.npz is required to verify subject order against timeseries.npy.")
     with np.load(dataset_npz, allow_pickle=True) as bundle:
         ids = np.asarray(bundle["id"]).astype(str)
+        bundled_age = np.asarray(bundle["age"], dtype=float)
+        if not np.array_equal(df["Age"].to_numpy(dtype=float), bundled_age):
+            raise ValueError("Metadata ages differ from dataset.npz.")
         raw = np.load(cfg.paths.input_data, mmap_mode="r")
         bundled = bundle["timeseries"]
         if raw.shape != bundled.shape or not np.array_equal(raw, bundled):
