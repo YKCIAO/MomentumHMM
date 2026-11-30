@@ -10,7 +10,7 @@ def main():
     log_step("Step 1/2: Loading config")
     cfg = load_experiment_config("configs/experiment_config.json")
     log_step("Step 2/2: Running hmm")
-    fit_all_hmm_runs_parallel(cfg, max_workers=3, save_posterior=True)
+    fit_all_hmm_runs_parallel(cfg, max_workers=1, save_posterior=False)
 
 
 if __name__ == "__main__":
