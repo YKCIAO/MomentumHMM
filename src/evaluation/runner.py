@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from src.utils.provenance import read_json, verify_digest, input_provenance
 
 from src.config import ExperimentConfig
 from src.evaluation.score import (
@@ -37,11 +38,14 @@ def discover_hmm_runs(cfg: ExperimentConfig) -> list[Path]:
         return sorted(
             p for p in base.glob("K_*")
             if (p / "hmm_results.npz").exists()
+            and p.name in {f"K_{k}" for k in cfg.hmm.n_hidden_states_values}
         )
 
     return sorted(
         p for p in hmm_root.glob("*/*")
         if (p / "hmm_results.npz").exists()
+        and p.name in {f"K_{k}" for k in cfg.hmm.n_hidden_states_values}
+        and p.parent.name in {f"dev_{d:.4f}__mom_{m:.4f}" for d in cfg.symbolic.deviation_thresholds for m in cfg.symbolic.momentum_thresholds}
         and cfg.gaussian_hmm.output_subdir not in p.parts
     )
 
@@ -53,9 +57,17 @@ def score_all_hmm_runs(cfg: ExperimentConfig) -> None:
     metric_rows = []
 
     candidate_dirs = discover_hmm_runs(cfg)
+    provenance = input_provenance(cfg)
 
     for run_dir in candidate_dirs:
         hmm_file = run_dir / "hmm_results.npz"
+        meta = read_json(run_dir / "hmm_meta.json")
+        verify_digest(hmm_file, meta.get("results_sha256"))
+        source = meta.get("source_provenance", meta)
+        if any(source.get(k) != v for k, v in provenance.items()):
+            raise ValueError(f"Run input/preprocessing differs from current configuration: {run_dir}")
+        if not meta.get("em_tolerance_met"):
+            print(f"WARNING: EM convergence not verified: {run_dir}")
         hmm_data = load_npz(hmm_file)
 
         state_sequence = hmm_data["state_sequence"]
@@ -71,6 +83,7 @@ def score_all_hmm_runs(cfg: ExperimentConfig) -> None:
                 Path(cfg.paths.symbolic_output_root)
                 / symbolic_source_dir
             )
+            verify_digest(symbolic_dir / "hmm_ready_sequence.npz", source.get("sequence_sha256"))
             symbolic_data = load_npz(
                 symbolic_dir / "hmm_ready_sequence.npz"
             )
@@ -108,7 +121,7 @@ def score_all_hmm_runs(cfg: ExperimentConfig) -> None:
                 "observation_mode":
                     cfg.gaussian_hmm.observation_mode,
                 "covariance_type":
-                    cfg.gaussian_hmm.covariance_type,
+                    meta["covariance_type"],
                 "deviation_threshold": None,
                 "momentum_threshold": None,
             }
@@ -140,6 +153,8 @@ def score_all_hmm_runs(cfg: ExperimentConfig) -> None:
             "n_hidden_states": n_hidden_states,
             "age_score": float(age_score),
             "age_details": age_details,
+            "em_tolerance_met": meta.get("em_tolerance_met"),
+            "observation_log_likelihood": meta.get("observation_log_likelihood"),
             **extra_info,
         }
 
