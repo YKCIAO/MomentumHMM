@@ -186,6 +186,9 @@ def compute_state_roi_mapping(
 
     meta = read_json(hmm_dir / "hmm_meta.json")
     verify_digest(hmm_path, meta.get("results_sha256"))
+    expected_type = {"categorical": "CategoricalHMM", "gaussian": "GaussianHMM"}[model_family]
+    if meta.get("model_type") != expected_type:
+        raise ValueError("Selected run belongs to a different model family.")
     hmm = load_npz(hmm_path)
     if int(hmm["FO"].shape[1]) != k_value:
         raise ValueError("Selected K does not match result.")
@@ -213,6 +216,8 @@ def compute_state_roi_mapping(
             raise FileNotFoundError(sequence_path)
 
         source = meta["source_provenance"]
+        if any(source.get(k) != v for k, v in input_provenance(cfg).items()):
+            raise ValueError("Categorical input/preprocessing does not match training.")
         verify_digest(symbolic_path, source.get("symbolic_sha256"))
         verify_digest(sequence_path, source.get("sequence_sha256"))
         symbolic = load_npz(symbolic_path)
@@ -240,7 +245,7 @@ def compute_state_roi_mapping(
         )
 
     elif model_family == "gaussian":
-        if cfg.gaussian_hmm.sequence_layout != "subject_roi":
+        if meta.get("sequence_layout") != "subject_roi" or cfg.gaussian_hmm.sequence_layout != "subject_roi":
             raise ValueError(
                 "State-to-ROI mapping with the current regional "
                 "definition is only valid for Gaussian HMM "
