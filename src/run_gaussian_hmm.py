@@ -21,7 +21,7 @@ def main():
     fit_all_gaussian_hmm_runs_parallel(
         cfg,
         max_workers=1,
-        save_posterior=True,
+        save_posterior=False,
     )
 
 
