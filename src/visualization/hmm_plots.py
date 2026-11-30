@@ -45,7 +45,7 @@ def plot_mean_mdt(
     """
     MDT shape: [subjects, n_states]
     """
-    mean_mdt = MDT.mean(axis=0)
+    mean_mdt = np.nanmean(np.where(MDT > 0, MDT, np.nan), axis=0)
     fig, ax = plt.subplots(figsize=(8, 4))
     ax.bar(np.arange(len(mean_mdt)), mean_mdt)
     ax.set_xlabel("Hidden state")
