@@ -6,6 +6,8 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 import os
 
 import pandas as pd
+import numpy as np
+from src.utils.provenance import input_provenance, read_json, verify_digest, require_new_run, file_digest
 
 from src.config import ExperimentConfig
 from src.hmm.decode import decode_hmm, split_sequence_by_lengths
@@ -36,7 +38,7 @@ def load_subject_metadata(cfg: ExperimentConfig, n_subjects_expected: int) -> pd
 
     if metadata_csv is not None and Path(metadata_csv).exists():
         log_step(f"Loading subject metadata from CSV: {metadata_csv}")
-        df = pd.read_csv(metadata_csv)
+        df = pd.read_csv(metadata_csv, dtype={"ID": str})
 
     elif dataset_npz is not None and Path(dataset_npz).exists():
         log_step(f"Loading subject metadata from NPZ: {dataset_npz}")
@@ -72,6 +74,22 @@ def load_subject_metadata(cfg: ExperimentConfig, n_subjects_expected: int) -> pd
             f"number of subjects in lengths ({n_subjects_expected})."
         )
 
+    df["ID"] = df["ID"].astype("string").str.strip()
+    if df["ID"].isna().any() or df["ID"].eq("").any() or df["ID"].duplicated().any():
+        raise ValueError("Missing or duplicate subject ID.")
+    df["Age"] = pd.to_numeric(df["Age"], errors="raise")
+    if not np.isfinite(df["Age"]).all():
+        raise ValueError("Missing/nonfinite age.")
+    if not dataset_npz or not Path(dataset_npz).exists():
+        raise ValueError("dataset.npz is required to verify subject order against timeseries.npy.")
+    with np.load(dataset_npz, allow_pickle=True) as bundle:
+        ids = np.asarray(bundle["id"]).astype(str)
+        raw = np.load(cfg.paths.input_data, mmap_mode="r")
+        bundled = bundle["timeseries"]
+        if raw.shape != bundled.shape or not np.array_equal(raw, bundled):
+            raise ValueError("timeseries.npy does not match dataset.npz.")
+        if not np.array_equal(df["ID"].astype(str).to_numpy(), ids):
+            raise ValueError("Metadata IDs do not match the bundled subject order.")
     return df
 
 
@@ -91,6 +109,11 @@ def run_single_hmm_task(
     hmm_root = Path(hmm_root_str)
     metadata_df = pd.DataFrame(metadata_records)
 
+    source_meta = read_json(symbolic_dir / "symbolic_meta.json")
+    verify_digest(symbolic_dir / "hmm_ready_sequence.npz", source_meta.get("sequence_sha256"))
+    verify_digest(symbolic_dir / "symbolic_outputs.npz", source_meta.get("symbolic_sha256"))
+    out_dir = hmm_root / symbolic_dir.name / f"K_{n_hidden_states}"
+    require_new_run(out_dir)
     symbolic_data = load_npz(symbolic_dir / "hmm_ready_sequence.npz")
     sequence_subject_ids = symbolic_data["sequence_subject_ids"]
     sequence_roi_ids = symbolic_data["sequence_roi_ids"]
@@ -108,7 +131,7 @@ def run_single_hmm_task(
         verbose=hmm_cfg["verbose"],
     )
 
-    decoded = decode_hmm(model, obs, lengths)
+    decoded = decode_hmm(model, obs, lengths, save_posterior=save_posterior)
 
     subject_roi_state_seqs = split_sequence_by_lengths(
         decoded["state_sequence"],
@@ -190,6 +213,8 @@ def run_single_hmm_task(
                 metrics["MDT"][subj_idx, state_idx]
             )
 
+            row[f"MDT_seconds_state_{state_idx}"] = metrics["MDT"][subj_idx, state_idx] * source_meta["temporal_sampling"]["effective_tr_seconds"]
+            row[f"VisitRate_state_{state_idx}"] = metrics["Visits"][subj_idx, state_idx] / (subject_total_timepoints * source_meta["temporal_sampling"]["effective_tr_seconds"])
             row[f"Visits_state_{state_idx}"] = int(
                 metrics["Visits"][subj_idx, state_idx]
             )
@@ -210,6 +235,9 @@ def run_single_hmm_task(
             "random_state": hmm_cfg["random_state"],
             "verbose": hmm_cfg["verbose"],
             "logprob": float(decoded["logprob"]),
+            **decoded["fit_diagnostics"],
+            "source_provenance": source_meta,
+            "results_sha256": file_digest(out_dir / "hmm_results.npz"),
             "n_subjects": int(len(metadata_df)),
             "n_sequences": int(len(lengths)),
             "n_rois": int(n_rois),
@@ -234,7 +262,12 @@ def fit_all_hmm_runs_parallel(
     symbolic_root = Path(cfg.paths.symbolic_output_root)
     hmm_root = ensure_dir(cfg.paths.hmm_output_root)
 
-    symbolic_dirs = sorted([p for p in symbolic_root.iterdir() if p.is_dir()])
+    symbolic_dirs = [symbolic_root / f"dev_{d:.4f}__mom_{m:.4f}" for d in cfg.symbolic.deviation_thresholds for m in cfg.symbolic.momentum_thresholds]
+    provenance = input_provenance(cfg)
+    for path in symbolic_dirs:
+        meta = read_json(path / "symbolic_meta.json")
+        if any(meta.get(k) != v for k, v in provenance.items()):
+            raise ValueError(f"Stale symbolic preprocessing: {path}")
     if len(symbolic_dirs) == 0:
         raise FileNotFoundError(f"No symbolic directories found under: {symbolic_root}")
 
