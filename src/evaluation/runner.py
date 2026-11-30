@@ -21,7 +21,7 @@ from src.utils.io_utils import (
 def get_score_output_dir(cfg: ExperimentConfig) -> Path:
     root = Path(cfg.paths.score_output_root)
     if cfg.score.model_family == "gaussian":
-        return ensure_dir(root / "gaussian")
+        return ensure_dir(root / "gaussian" / cfg.gaussian_hmm.sequence_layout / cfg.gaussian_hmm.observation_mode / cfg.gaussian_hmm.covariance_type)
     return ensure_dir(root)
 
 
