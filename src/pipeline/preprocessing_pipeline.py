@@ -62,6 +62,9 @@ def build_symbolic_representation(
     else:
         dx_std = dx
 
+    if fill_first_diff == "drop":
+        x_std = x_std[..., 1:]
+
     deviation_code = trinarize(
         x_std,
         deviation_threshold,
@@ -98,6 +101,7 @@ def build_symbolic_representation(
         "sequence_roi_ids": sequence_roi_ids,
         "n_timepoints_input": n_timepoints_input,
         "n_timepoints_after_resampling": n_timepoints_after_resampling,
+        "n_timepoints_observed": int(x_std.shape[-1]),
     }
 
 
@@ -171,6 +175,7 @@ def exhaustive_symbolic_search(
                         "n_timepoints_after_resampling"
                     ],
                     "effective_tr_seconds": effective_tr_seconds,
+                    "n_timepoints_observed": result["n_timepoints_observed"],
                 },
                 "symbolic": {
                     "category_mode": "deviation_momentum_pair_index",
