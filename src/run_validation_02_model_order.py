@@ -1,11 +1,12 @@
-"""Validation 02_model_order: How much latent complexity is supported by held-out data?
+"""Validation 02_model_order: How much latent complexity is supported without degeneration?
 
 Status: PLANNED — no experiment implemented.
 Dependencies: 00, 01.
-Design: For each admissible encoding, fit candidate K on subject-grouped training folds with multiple starts selected using training objective only. Evaluate marginal held-out log likelihood per observation within the same encoding, uncertainty by subject, incremental gains, state usage, emission distinguishability and fragmentation. Evaluate Gaussian families separately; no raw likelihood comparison across observation spaces.
+Design: Primary comparison at fixed K=7 across matched subject-ROI models. Check state usage, fragmentation, distinctiveness, failures and model-order sensitivity (e.g. K=5–9). Evaluate held-out likelihood only within the same feature space and encoding using development splits; use training-only objective for starts. Use common validity criteria across families; no comparison of raw likelihood between encodings or families.
 Planned outputs: cv_fold_metrics.csv; model_order_summary.csv; state_quality.csv; likelihood curves.
 Output namespace: validation_results/02_model_order/ (separate from main training).
 """
+
 
 def main():
     raise NotImplementedError("Validation 02_model_order is a planned entry point; no results have been generated.")

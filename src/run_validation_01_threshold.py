@@ -1,11 +1,12 @@
-"""Validation 01_threshold: Which deviation/momentum thresholds yield informative, non-degenerate observations?
+"""Validation 01_threshold: Which deviation/momentum thresholds retain informative, non-degenerate observations?
 
 Status: PLANNED — no experiment implemented.
 Dependencies: 00.
-Design: On discovery training subjects only, sweep the two thresholds independently. Report symbol frequencies, normalized entropy, effective symbol count, rare-symbol coverage, occupancy distributions and transition/switching summaries by subject/ROI. Do not maximize entropy alone or compare raw categorical likelihood across different encodings.
+Design: Sweep the two thresholds independently on development subjects only in both cohorts. Report symbol frequencies, entropy, effective symbol count, rare-symbol coverage and occupancy/switching summaries. Use prespecified adequacy gates, not maximum entropy or comparisons of categorical likelihood across encodings. Retain all candidates and rejection reasons.
 Planned outputs: threshold_grid.csv; symbol_frequencies.csv; admissible_thresholds.json; threshold heatmaps.
 Output namespace: validation_results/01_threshold/ (separate from main training).
 """
+
 
 def main():
     raise NotImplementedError("Validation 01_threshold is a planned entry point; no results have been generated.")

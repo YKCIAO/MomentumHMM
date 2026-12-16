@@ -1,56 +1,89 @@
 # MomentumHMM validation roadmap
 
-Status: scaffold only. All entry points intentionally raise NotImplementedError.
-The core training code is unchanged. Implement and test each entry separately.
+**Status: scaffold only.** Every validation entry point intentionally raises NotImplementedError. No results or claims of superiority have been established. Keep core preprocessing, HMM fitting, decoding, state metrics and mapping unchanged; implement validation adapters separately. Existing script IDs and output namespaces are preserved (IDs are identifiers, not execution order).
 
-Research target: interpretable local BOLD dynamic representations based on relative deviation and temporal momentum, their regional expression, and age associations. This is not a claim of discrete physiological generators.
+## Scientific question
+
+Can MomentumHMM recover latent local BOLD dynamics without a material loss of state identification or within-cohort reliability relative to Gaussian HMM, while improving cross-cohort reproducibility? The target is a shared interpretable representation of local signal dynamics, not proof of discrete physiological generators. Age-related effects and ROI mapping provide biological validity evidence only after model selection, not ground truth or selection criteria.
+
+- H1: state recovery on known simulations and within-cohort reliability are non-inferior to matched Gaussian controls. Prespecify acceptable loss, uncertainty and viable-state gates (no claim of equivalence from a nonsignificant difference).
+- H2: cross-cohort reproducibility is superior on reserved subjects, using an identical continuous state-profile metric and fixed development correspondence. Report failures, coverage and uncertainty; if either hypothesis fails, qualify the claim rather than selecting on test results.
+- Biological application: after lock, evaluate replicable age associations and regional expression separately from matching.
+
+## Model comparison
+
+| Model | Input | Representation |
+|---|---|---|
+| M1 Gaussian HMM | Deviation | Continuous |
+| M2 Gaussian HMM | Deviation + momentum | Continuous |
+| M3 Categorical HMM | Deviation | Three symbols |
+| M4 MomentumHMM | Deviation + momentum | Nine symbols |
+
+Use the same subject-ROI sequence unit, continuous signal support, physical TR/duration, ROI order, primary K=7 and fair fit/selection budget. Compare M4 against M1 and M2 (M2 controls added feature information); M3 isolates discretization/trend effects. M3 needs a validation-only three-symbol fitter/adapter; the nine-symbol core fitter is not modified. Whole-brain Gaussian HMM is a distinct secondary comparison, not the matched primary baseline. K sensitivity is secondary. No raw likelihood comparison across observation spaces.
+
+## Execution phases (dependency order, not file numbering)
+
+| Phase | Entries | Decision |
+|---|---|---|
+| Protocol | 00 | Freeze splits, candidate grid, metrics, margins and rules |
+| Candidate validity | 01, 02, 06 | Reject non-informative/degenerate candidates and those failing synthetic recovery |
+| Common comparison adapter | 16 | Establish shared continuous profile metric and matching rules; implement before 03/04 |
+| Within-cohort reliability | 03, 04 | Compare seed and participant stability in each development cohort against Gaussian |
+| Threshold optimization | 17, 05 | Evaluate eligible candidates on development cohorts only; select stable parameter region then lock |
+| Final model comparison | 11, 07 | Reserved subjects, locked state pairs, held-out simulation and ablations |
+| Biological evidence | 12 | Reserved age and regional associations, not tuning |
+| Diagnostics/sensitivity | 08, 09, 10, 13, 14, 15 | Prespecified secondary tests; never override primary locked result |
+
+Recommended implementation order: 00 → 16 → 01 → 02 → 06 → 03 → 04 → 17 → 05 → 11 → 07 → 12; then secondary diagnostics according to dependencies. Development experiments may run in parallel where dependencies allow. The protocol is a prospective plan for subsequent analyses, not an assertion that the already explored HCP-A and OASIS3 cohorts are untouched.
 
 ## Entry points
 
 | Entry (in src/) | Scientific question | Dependencies | Planned outputs |
 |---|---|---|---|
-| `run_validation_00_protocol.py` | Freeze discovery/validation protocol and subject-level splits. | none | protocol.json; subject_splits.csv; dataset_qc.csv |
-| `run_validation_01_threshold.py` | Which deviation/momentum thresholds yield informative, non-degenerate observations? | 00 | threshold_grid.csv; symbol_frequencies.csv; admissible_thresholds.json; threshold heatmaps |
-| `run_validation_02_model_order.py` | How much latent complexity is supported by held-out data? | 00, 01 | cv_fold_metrics.csv; model_order_summary.csv; state_quality.csv; likelihood curves |
-| `run_validation_03_seed_stability.py` | Are inferred states robust to EM initialization? | 00, 02 | seed_runs.csv; state_matches.csv; stability_summary.csv |
-| `run_validation_04_split_half.py` | Are states reproducible across independent samples of participants? | 00, 02, 03 | split_manifest.csv; state_matches.csv; split_stability.csv |
-| `run_validation_05_parameter_lock.py` | Which specification is defensible without selecting on aging outcomes? | 01, 02, 03, 04 | selection_report.md; locked_specification.json; candidate_decisions.csv |
-| `run_validation_06_simulation.py` | Can the pipeline recover known dynamics, and what does it infer from continuous processes without discrete regimes? | 00, 05 | simulation_manifest.csv; recovery_metrics.csv; null_process_metrics.csv |
-| `run_validation_07_feature_ablation.py` | What do momentum, symbolic encoding and HMM each add? | 00, 05 | baseline_manifest.csv; ablation_metrics.csv; matched_state_results.csv |
+| `run_validation_00_protocol.py` | Freeze the validation protocol before any new analysis. | none | protocol.json; subject_splits.csv; dataset_qc.csv |
+| `run_validation_01_threshold.py` | Which deviation/momentum thresholds retain informative, non-degenerate observations? | 00 | threshold_grid.csv; symbol_frequencies.csv; admissible_thresholds.json; threshold heatmaps |
+| `run_validation_02_model_order.py` | How much latent complexity is supported without degeneration? | 00, 01 | cv_fold_metrics.csv; model_order_summary.csv; state_quality.csv; likelihood curves |
+| `run_validation_03_seed_stability.py` | Are the states reliable under different initializations in each cohort? | 00, 01, 02, 16 | seed_runs.csv; state_matches.csv; stability_summary.csv; paired_differences.csv |
+| `run_validation_04_split_half.py` | Is within-cohort state reproducibility non-inferior to Gaussian HMM? | 00, 01, 02, 03, 16 | split_manifest.csv; state_matches.csv; split_stability.csv; noninferiority_results.csv |
+| `run_validation_05_parameter_lock.py` | Which parameter region satisfies validity and reliability and improves cross-cohort reproducibility? | 00, 01, 02, 03, 04, 06, 16, 17 | selection_report.md; locked_specification.json; candidate_decisions.csv; parameter_region.csv |
+| `run_validation_06_simulation.py` | Can the candidate recover known dynamics without inventing evidence for discrete regimes? | 00, 01 | simulation_manifest.csv; recovery_metrics.csv; null_process_metrics.csv; validity_gate.csv |
+| `run_validation_07_feature_ablation.py` | What do momentum and symbolic encoding each add? | 00, 05, 06, 16 | baseline_manifest.csv; ablation_metrics.csv; matched_state_results.csv |
 | `run_validation_08_surrogate.py` | Can amplitude distributions or linear temporal structure explain the results? | 00, 05 | surrogate_qc.csv; null_metrics.csv; observed_vs_null.csv |
 | `run_validation_09_temporal_assumptions.py` | Does feature overlap leave material temporal dependence not captured by the HMM? | 00, 05 | predictive_checks.csv; overlap_sensitivity.csv; alternative_model_metrics.csv |
 | `run_validation_10_preprocessing_sensitivity.py` | Are results sensitive to TR, duration, smoothing and feature normalization? | 00, 05 | preprocessing_manifest.csv; state_similarity.csv; metric_sensitivity.csv |
-| `run_validation_11_external_replication.py` | Do independently fitted cohorts express comparable local states? | 00, 05 | cohort_model_manifest.csv; state_matches.csv; spatial_replication.csv; replication_uncertainty.csv |
-| `run_validation_12_age_associations.py` | Are temporal metrics associated with age after accounting for confounds and multiplicity? | 00, 05, 11 | age_models.csv; covariate_qc.csv; cohort_effects.csv; forest plots |
-| `run_validation_13_parameter_sensitivity.py` | Do scientific conclusions persist across neighboring K and threshold settings? | 05, 11, 12 | sensitivity_grid.csv; state_correspondence.csv; age_robustness.csv; heatmaps |
+| `run_validation_11_external_replication.py` | Do locked models improve cross-cohort reproducibility on reserved subjects? | 00, 05, 16 | cohort_model_manifest.csv; state_matches.csv; cross_cohort_test_metrics.csv; paired_differences.csv; replication_uncertainty.csv |
+| `run_validation_12_age_associations.py` | Do locked, comparable dynamic states show independent biological evidence of aging? | 00, 05, 11 | age_models.csv; covariate_qc.csv; cohort_effects.csv; state_roi_replication.csv; forest plots |
+| `run_validation_13_parameter_sensitivity.py` | Do locked scientific conclusions persist across neighboring K and thresholds? | 00, 05, 11, 12, 16 | sensitivity_grid.csv; state_correspondence.csv; age_robustness.csv; heatmaps |
 | `run_validation_14_incremental_validity.py` | Does MomentumHMM add information beyond conventional temporal features? | 00, 05, 07, 12 | feature_sets.json; heldout_predictions.csv; incremental_metrics.csv |
 | `run_validation_15_transition_sharing.py` | Does shared transition structure materially constrain regional or age-related results? (Optional) | 00, 05, 12 | transition_model_metrics.csv; state_metric_comparison.csv |
+| `run_validation_16_common_state_profiles.py` | Can all model families be compared using the same continuous state representation? | 00 | profile_specification.json; state_profiles.npz; similarity_matrix.csv; state_matches.csv; profile_qc.csv |
+| `run_validation_17_development_cross_cohort.py` | Which eligible threshold region improves development-cohort reproducibility relative to Gaussian? | 00, 01, 02, 03, 04, 06, 16 | development_cohort_manifest.csv; candidate_reproducibility.csv; state_matches.csv; threshold_region.csv; paired_uncertainty.csv |
 
 ## Design details
 
 ### 00_protocol
-Define cohort roles, participant grouping (including repeated sessions), QC, age units, candidate grid, seeds, metrics, matching rule and decision criteria before analysis. Record previous exploratory use of OASIS3; it is not an untouched holdout.
+Declare paired model families, cohort roles and subject-grouped development/test splits (including repeated sessions/related participants), fixed seeds, common physical TR/duration/ROI order, candidate grid (primary K=7), fit budget, common profile estimator/matching/statistical rules, non-inferiority margins and minimum viable-state criteria before inspecting outcomes. Age is reserved for 12 (age strata may be used for splitting). Both cohorts have been explored previously: reserved splits are internal confirmation, not untouched external replication.
 
 ### 01_threshold
-On discovery training subjects only, sweep the two thresholds independently. Report symbol frequencies, normalized entropy, effective symbol count, rare-symbol coverage, occupancy distributions and transition/switching summaries by subject/ROI. Do not maximize entropy alone or compare raw categorical likelihood across different encodings.
+Sweep the two thresholds independently on development subjects only in both cohorts. Report symbol frequencies, entropy, effective symbol count, rare-symbol coverage and occupancy/switching summaries. Use prespecified adequacy gates, not maximum entropy or comparisons of categorical likelihood across encodings. Retain all candidates and rejection reasons.
 
 ### 02_model_order
-For each admissible encoding, fit candidate K on subject-grouped training folds with multiple starts selected using training objective only. Evaluate marginal held-out log likelihood per observation within the same encoding, uncertainty by subject, incremental gains, state usage, emission distinguishability and fragmentation. Evaluate Gaussian families separately; no raw likelihood comparison across observation spaces.
+Primary comparison at fixed K=7 across matched subject-ROI models. Check state usage, fragmentation, distinctiveness, failures and model-order sensitivity (e.g. K=5–9). Evaluate held-out likelihood only within the same feature space and encoding using development splits; use training-only objective for starts. Use common validity criteria across families; no comparison of raw likelihood between encodings or families.
 
 ### 03_seed_stability
-Repeated independent starts for candidate specifications; retain failed fits, align equal-K states using prespecified emission-based costs, assess spatial occupancy and temporal metrics separately on common held-out subjects; report median, worst-state and uncertainty, not just best seed.
+Independently refit candidate and Gaussian control models with identical paired seeds and fit budgets on development subjects. Align equal-K states using the development common-profile cost (16); use separate development evaluation data for reliability when feasible. Report all starts, failed fits, matched specificity, coverage and paired uncertainty; compare against prespecified Gaussian non-inferiority margin.
 
 ### 04_split_half
-Repeated disjoint subject-grouped splits within discovery cohort; independent fits, equal-K matching; report emission and ROI occupancy reproducibility, uncertainty and unmatched/weak states; no age information in matching.
+Repeated disjoint subject-grouped splits separately in HCP-A and OASIS3 development sets; fit each half independently with paired splits for all families. Align with 16; report matched similarity, unmatched similarity, specificity, valid-state coverage, failure rates and subject-grouped uncertainty, not only successful matches. Apply the prespecified non-inferiority rule in both cohorts; a non-significant difference is not equivalence.
 
 ### 05_parameter_lock
-Apply predefined non-degeneracy, held-out fit plateau/uncertainty, seed and sample stability, parsimony rules. Thresholds judged using representation adequacy and comparable stability measures, not raw likelihood across encodings. Record alternatives, exclusions and unresolved ambiguity; freeze model selection, no automatic override based on age or external outcomes.
+Apply prespecified gates: informative encoding and viable distinct states, synthetic recovery non-inferiority, within-cohort reliability non-inferiority in both cohorts. Only then optimize cross-cohort development specificity/coverage from 17 against Gaussian controls; favor a stable neighborhood over an isolated peak using predefined tie-breaks. Lock candidate and comparison specifications, preprocessing, profile grid, matching rules/pairs, splits and decision margins. Do not select by age or reserved-test outcomes. If no candidate passes, report no defensible selection.
 
 ### 06_simulation
-Simulate known switching local dynamics with known labels/dwell times, and stationary AR/oscillatory controls without switches. Apply preprocessing and encoding; assess state recovery with permutation-invariant metrics, dwell bias, transition recovery where identifiable and false mechanistic interpretations.
+Before parameter lock, simulate Gaussian mean/variance switching, switching local trends/autoregressive regimes, combined dynamics, and stationary continuous negative controls (no discrete ground truth). Vary noise, duration, sampling and state separability; use independent simulation development and held-out seeds/conditions; align truth to observed support after preprocessing (handle blurred transition boundaries explicitly). Compare Gaussian deviation-only, Gaussian deviation+momentum, categorical deviation-only, MomentumHMM. Primary ARI with prespecified non-inferiority margin and paired uncertainty, AMI/FO/dwell/transition recovery secondary; no ARI against fabricated labels for stationary controls. Report failures and limits; reserve independent simulation confirmation after lock.
 
 ### 07_feature_ablation
-Compare deviation-only vs deviation+momentum, direct symbol statistics vs categorical HMM, matched continuous Gaussian HMM (diag/full), optionally whole-brain Gaussian as a distinct target. Match subjects, TR and observation support; tune model order within family on discovery data only; compare common outcomes, not raw likelihood or separately normalized scores.
+Matched 2x2: Gaussian deviation-only, Gaussian deviation+momentum, categorical deviation-only, categorical deviation+momentum. Identical subject-ROI sequence support, K and comparable train/selection budget; validate three-symbol categorical control in validation adapter only (core nine-symbol fitter unchanged). Evaluate locked models on common outcomes and held-out simulations; no raw likelihood comparison across observation spaces. Direct symbolic statistics and whole-brain Gaussian are secondary, distinct targets.
 
 ### 08_surrogate
 Generate subject/ROI-level shuffled, phase-randomized and IAAFT surrogates at declared preprocessing stage; regenerate deviation and momentum. Use independently refitted models and frozen-model decoding on held-out participants. Verify null preservation, report repeated-null distributions and age effects only after lock; cross-ROI dependence is not preserved by independent ROI randomization.
@@ -62,13 +95,13 @@ Use held-out predictive checks for symbol bigrams, lag dependence and dwell dist
 Vary one preprocessing factor at a time around locked settings; compare matched physical scan duration, common TR, smoothing and difference handling; use seconds and normalized visit rates. Record data losses and re-fit under each condition without choosing on age.
 
 ### 11_external_replication
-Apply locked specification to HCP-A and OASIS3; fit independently, align by prespecified emission cost, evaluate ROI occupancy separately and report weak/unmatched states and null/subject bootstrap uncertainty. Compare common age support. Prior exploratory OASIS3 exposure limits claims of untouched validation.
+Fit each family independently on each cohort development subjects using locked settings (or reuse exactly those fits); freeze development state-pair correspondence from 17. Decode each cohort's own reserved subjects without refitting or rematching; score common profiles using 16 and the locked pairs. Compare paired Gaussian controls using specificity, matched similarity, valid matched-state count, coverage, null and grouped confidence intervals. Report weak/unmatched states; age/ROI mapping are not tuning objectives. Previously explored cohorts provide internal confirmation only; an untouched third cohort is needed for prospective external confirmation.
 
 ### 12_age_associations
-Use locked models and subject-level metrics; report effect estimates, confidence intervals, multiplicity correction, available motion/sex/site covariates, age range and nonlinear sensitivity. Handle unvisited MDT as missing, FO as compositional and FO/MDT/Visits dependence explicitly. Replicate direction and magnitude across cohorts; distinguish cross-sectional association from longitudinal change.
+After lock and reserved-state matching, examine FO/MDT/Visits age effects and ROI mapping on reserved subjects with common age support, effect sizes, confidence intervals, available sex/motion/site covariates and multiplicity correction. Reproduce direction and magnitude across cohorts; no selecting thresholds or rematching states using age or ROI results. Treat unvisited MDT as missing, FO as compositional and FO/MDT/Visits dependence explicitly; independent literature evidence is supportive, not ground truth. Report discordances and cross-sectional limitations.
 
 ### 13_parameter_sensitivity
-Use prespecified local grid without reselection. Refit and compare emissions/occupancy and age effect estimates with uncertainty; for unequal K permit partial matches and split/merge descriptions rather than forced one-to-one matching. Report all settings, including failed and contradictory results.
+Prespecified local-grid sensitivity, not reselection. Report neighboring parameters including failed/contradictory results. Distinguish development stability region (17) from reserved sensitivity analyses; do not override the locked primary specification. For unequal K permit partial matches and split/merge descriptions; compare common profiles and separate age/ROI evidence with uncertainty.
 
 ### 14_incremental_validity
 Compare ACF, spectral power, ALFF and direct symbolic metrics against models including HMM features using nested subject-grouped CV and matched covariates; report held-out incremental prediction and uncertainty, not in-sample improvement; assess independent cohort transfer where feasible.
@@ -76,14 +109,19 @@ Compare ACF, spectral power, ALFF and direct symbolic metrics against models inc
 ### 15_transition_sharing
 Hold emission definitions fixed; compare shared, network-specific and ROI-specific transitions under regularization and held-out subject validation. Distinguish empirical decoded transitions from fitted transition parameters; assess effects on occupancy/dwell/age estimates. No changes to main HMM by default.
 
+### 16_common_state_profiles
+Build one reusable validation-only profile/matching adapter. Use aligned pre-discretization standardized deviation and momentum (x_std, dx_std) on identical subject-ROI/time support, regardless of observation family; verify sequence IDs/lengths/ROI order and preprocessing metadata. Primary candidate metric: state-conditional joint histogram on common development-defined bins and fixed smoothing with bounded Hellinger similarity (1 minus Hellinger distance). Freeze bins and hard/posterior assignment rule; aggregate by participant with prespecified weighting. Mean/variance moments are diagnostic; no age or ROI enrichment in matching. Fit Hungarian correspondence on development data only, report matched/off-diagonal contrast, valid coverage and weak/unmatched states under prespecified criteria. Treat insufficiently supported states as invalid, not silently exclude them from favorable averages. Validate identity, permutation, degeneracy and split leakage with unit tests.
 
-## Shared contracts (planned, not implemented)
+### 17_development_cross_cohort
+For each candidate independently fit on HCP-A and OASIS3 development subjects with matched baseline fit budgets. Use 16 continuous profiles, prespecified Hungarian and coverage gates; compare mean matched-minus-unmatched similarity and state coverage against Gaussian using paired resampling/null that reruns matching (not only label permutation). Apply prior validity and reliability gate results; report complete candidate grid and stable neighborhoods, preserve proposed state-pair correspondence and fitted artifacts for 05/11. Do not access reserved subjects or age/ROI outcomes.
 
-- Use existing core-validation preprocessing, separate subject–ROI sequences and saved model metadata; do not duplicate or silently change the primary pipeline.
-- Persist run IDs, dataset and config hashes, code version, seeds, subject IDs/splits, model family, observation support, effective TR, failures and metric definitions. Each experiment writes to its own output root; do not overwrite existing results.
-- All subject-level resampling and validation must keep repeated sessions/related individuals grouped where applicable. Do not use age outcomes to select parameters or align states.
-- Compare categorical likelihood only within identical encodings and continuous likelihood only within identical feature spaces. No cross-family min-max score comparisons.
-- State alignment must be prespecified and independent of the outcome evaluated. Equal K permits one-to-one matching; unequal K requires explicit partial correspondence/split-merge analysis.
-- Report confidence intervals and failed fits, not only successful runs. A failure to reject a null does not prove equivalence. Define acceptance rules before inspecting outcomes.
-- HCP-A discovery and OASIS3 replication are proposed roles; OASIS3 has already been explored, so a new untouched cohort or reserved data would be needed for a truly prospective independent confirmation.
-- Implementation order: 00–05 first; 06–10 can be developed after locking; 11–14 address application/replication; 15 is optional. No experiment result is implied by this scaffold.
+## Shared implementation contracts (planned)
+
+- Reuse `src/pipeline/preprocessing_pipeline.py::build_symbolic_representation` and `src/hmm/gaussian_runner.py::preprocess_continuous_data` / `build_gaussian_observations`. Core tests already check matching continuous preprocessing. Validate alignment of x_std/dx_std, lengths, subject and ROI indices before profile extraction.
+- Reuse `src/hmm/model.py::fit_categorical_hmm` / `fit_gaussian_hmm`, `src/hmm/decode.py::decode_hmm` / `split_sequence_by_lengths`, and `src/hmm/metrics.py::compute_subject_level_metrics`. Validation adapters must fit on development subsets only and persist fitted parameters/models plus provenance; decode reserved subjects using the locked models without rerunning the full-cohort production runners. Verify saved/reloaded prediction equivalence, especially Gaussian covariance shape. The existing production runners already save state sequences, model parameters and sequence IDs; final validation cannot simply reuse fits trained on all subjects.
+- Primary state profiles use pre-discretization deviation/momentum joint distributions on one fixed development-defined grid. Proposed similarity S = 1 - Hellinger distance (range 0–1) for normalized distributions. Proposed specificity = mean matched S minus mean unmatched S on equal-K pairs. Prespecify viable-state coverage and how invalid states enter denominators; report coverage/absolute matched similarity too, so state collapse cannot win by contrast alone. Nulls and grouped bootstrap must account for optimization/matching on development data; final tests retain the locked pairs. Fixed similarity and margins are proposals to operationalize in 00, not validated universal standards.
+- Split by participant (group repeat sessions and related participants where applicable); paired resampling by participant, not time point or ROI. Both cohorts have been explored; a reserved split is internal confirmation, and a new untouched cohort would be needed for genuinely prospective external confirmation. Fit preprocessing parameters on development data if learned across participants; prescribed per-recording transformations must be identical across families. Do not select based on age, regional overlap, test results or post-hoc changes to the protocol.
+- Persist run IDs, config and input hashes, code version, seeds, participant/ROI IDs and grouping, model family, sequence lengths, observed support, effective TR, all failed fits, metric definitions, fitted artifacts and pair IDs. Use validation_results/<entry>/ with non-overwriting run IDs, separate from existing production outputs.
+- Existing production score config already has age_weight=0 on this branch. Production score/ranking is not the final validation selection rule, even when age weight is zero. Keep age association results quarantined until after lock.
+- Compare likelihood only within identical observation spaces; use common profile and recovery metrics across model families. Equal K permits one-to-one matching (with weak/unmatched states reported); unequal K needs partial matching/split-merge analysis. Report all candidates, coverage, effect sizes and confidence intervals.
+- No changes to the primary training API are planned. If later tests reveal a missing capability, prefer small validation-only adapter or an explicitly reviewed backward-compatible change. No automatic refactor of core algorithm or configuration is included.

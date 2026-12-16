@@ -1,11 +1,12 @@
-"""Validation 11_external_replication: Do independently fitted cohorts express comparable local states?
+"""Validation 11_external_replication: Do locked models improve cross-cohort reproducibility on reserved subjects?
 
 Status: PLANNED — no experiment implemented.
-Dependencies: 00, 05.
-Design: Apply locked specification to HCP-A and OASIS3; fit independently, align by prespecified emission cost, evaluate ROI occupancy separately and report weak/unmatched states and null/subject bootstrap uncertainty. Compare common age support. Prior exploratory OASIS3 exposure limits claims of untouched validation.
-Planned outputs: cohort_model_manifest.csv; state_matches.csv; spatial_replication.csv; replication_uncertainty.csv.
+Dependencies: 00, 05, 16.
+Design: Fit each family independently on each cohort development subjects using locked settings (or reuse exactly those fits); freeze development state-pair correspondence from 17. Decode each cohort's own reserved subjects without refitting or rematching; score common profiles using 16 and the locked pairs. Compare paired Gaussian controls using specificity, matched similarity, valid matched-state count, coverage, null and grouped confidence intervals. Report weak/unmatched states; age/ROI mapping are not tuning objectives. Previously explored cohorts provide internal confirmation only; an untouched third cohort is needed for prospective external confirmation.
+Planned outputs: cohort_model_manifest.csv; state_matches.csv; cross_cohort_test_metrics.csv; paired_differences.csv; replication_uncertainty.csv.
 Output namespace: validation_results/11_external_replication/ (separate from main training).
 """
+
 
 def main():
     raise NotImplementedError("Validation 11_external_replication is a planned entry point; no results have been generated.")
