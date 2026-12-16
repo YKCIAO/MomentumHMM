@@ -1,6 +1,6 @@
 # MomentumHMM validation roadmap
 
-**Status: scaffold only.** Every validation entry point intentionally raises NotImplementedError. No results or claims of superiority have been established. Keep core preprocessing, HMM fitting, decoding, state metrics and mapping unchanged; implement validation adapters separately. Existing script IDs and output namespaces are preserved (IDs are identifiers, not execution order).
+**Status: Validation 06 pilot implemented.** All other validation entry points remain scaffolds and intentionally raise NotImplementedError. No scientific results or claims of superiority have been established. See [Validation 06 implementation and run guide](validation_06_simulation.md). Keep core preprocessing, HMM fitting, decoding, state metrics and mapping unchanged; implement validation adapters separately. Existing script IDs and output namespaces are preserved (IDs are identifiers, not execution order).
 
 ## Scientific question
 
@@ -80,6 +80,8 @@ Repeated disjoint subject-grouped splits separately in HCP-A and OASIS3 developm
 Apply prespecified gates: informative encoding and viable distinct states, synthetic recovery non-inferiority, within-cohort reliability non-inferiority in both cohorts. Only then optimize cross-cohort development specificity/coverage from 17 against Gaussian controls; favor a stable neighborhood over an isolated peak using predefined tie-breaks. Lock candidate and comparison specifications, preprocessing, profile grid, matching rules/pairs, splits and decision margins. Do not select by age or reserved-test outcomes. If no candidate passes, report no defensible selection.
 
 ### 06_simulation
+**Implemented pilot:** [run instructions, assumptions and outputs](validation_06_simulation.md). The pilot can run before 00/01; a formal non-inferiority decision requires their predeclared criteria. The initial implementation includes Gaussian, AR, mixed and stationary null scenarios with paired noise, held-out simulation participants and the four model families. Direction-specific drift, resampling/HRF and locked-confirmation automation remain planned extensions.
+
 Before parameter lock, simulate Gaussian mean/variance switching, switching local trends/autoregressive regimes, combined dynamics, and stationary continuous negative controls (no discrete ground truth). Vary noise, duration, sampling and state separability; use independent simulation development and held-out seeds/conditions; align truth to observed support after preprocessing (handle blurred transition boundaries explicitly). Compare Gaussian deviation-only, Gaussian deviation+momentum, categorical deviation-only, MomentumHMM. Primary ARI with prespecified non-inferiority margin and paired uncertainty, AMI/FO/dwell/transition recovery secondary; no ARI against fabricated labels for stationary controls. Report failures and limits; reserve independent simulation confirmation after lock.
 
 ### 07_feature_ablation
