@@ -19,3 +19,6 @@ logs/
 *.pkl
 *.joblib
 *.zip
+
+# Validation outputs contain participant manifests and local results.
+validation_results/
