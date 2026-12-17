@@ -1,6 +1,6 @@
 # MomentumHMM validation roadmap
 
-**Status: Validation 00 implemented; Validation 06 pilot implemented but deferred.** Remaining validation entry points are scaffolds and intentionally raise NotImplementedError. See [Validation 00 protocol guide](validation_00_protocol.md). No scientific results or claims of superiority have been established. See [Validation 06 implementation and run guide](validation_06_simulation.md). Keep core preprocessing, HMM fitting, decoding, state metrics and mapping unchanged; implement validation adapters separately. Implemented entries 00 and 06 keep their original names and output namespaces. Pending entries are renumbered in dependency order; 06 remains an optional side experiment.
+**Status: Validation 00 and 02 implemented; Validation 06 pilot implemented but deferred.** Remaining validation entry points are scaffolds and intentionally raise NotImplementedError. See [Validation 00 protocol guide](validation_00_protocol.md). No scientific results or claims of superiority have been established. See [Validation 06 implementation and run guide](validation_06_simulation.md). Keep core preprocessing, HMM fitting, decoding, state metrics and mapping unchanged; implement validation adapters separately. Implemented entries retain their names and output namespaces. See [Validation 02 guide](validation_02_threshold.md). Pending entries are renumbered in dependency order; 06 remains an optional side experiment.
 
 ## Scientific question
 
@@ -27,7 +27,7 @@ Use the same subject-ROI sequence unit, continuous signal support, physical TR/d
 |---|---|---|
 | Protocol | 00 | Freeze splits, candidate grid, metrics, margins and rules |
 | Common comparison adapter | 01 | Establish shared continuous profile metric and matching rules |
-| Candidate validity | 02, 03 | Reject non-informative/degenerate candidates |
+| Candidate characterization and validity | 02, 03 | Describe observation degeneration; assess latent-state viability |
 | Within-cohort reliability | 04, 05 | Compare seed and participant stability in each development cohort against Gaussian |
 | Optional synthetic recovery | 06 | Small-scale synthetic benchmark; apply gate only if required |
 | Threshold optimization | 07, 08 | Evaluate eligible candidates on development cohorts only; select stable parameter region then lock |
@@ -43,7 +43,7 @@ Recommended implementation order: 00 → 01 → 02 → 03 → 04 → 05 → 07 �
 |---|---|---|---|
 | `run_validation_00_protocol.py` | Freeze the validation protocol before any new analysis. | none | protocol.json; subject_splits.csv; dataset_qc.csv; subject_qc.csv; split_balance.csv |
 | `run_validation_01_common_state_profiles.py` | Can all model families be compared using the same continuous state representation? | 00 | profile_specification.json; state_profiles.npz; similarity_matrix.csv; state_matches.csv; profile_qc.csv |
-| `run_validation_02_threshold.py` | Which deviation/momentum thresholds retain informative, non-degenerate observations? | 00 | threshold_grid.csv; symbol_frequencies.csv; admissible_thresholds.json; threshold heatmaps |
+| `run_validation_02_threshold.py` | How do thresholds affect the symbolic observation space? | 00 | threshold_grid.csv; symbol_frequencies.csv; subject_quality.csv; roi_quality.csv; threshold_assessment.json; heatmaps |
 | `run_validation_03_model_order.py` | How much latent complexity is supported without degeneration? | 00, 02 | cv_fold_metrics.csv; model_order_summary.csv; state_quality.csv; likelihood curves |
 | `run_validation_04_seed_stability.py` | Are the states reliable under different initializations in each cohort? | 00, 01, 02, 03 | seed_runs.csv; state_matches.csv; stability_summary.csv; paired_differences.csv |
 | `run_validation_05_split_half.py` | Is within-cohort state reproducibility non-inferior to Gaussian HMM? | 00, 01, 02, 03, 04 | split_manifest.csv; state_matches.csv; split_stability.csv; noninferiority_results.csv |
@@ -71,7 +71,7 @@ Declare paired model families, cohort roles and subject-grouped development/test
 Build one reusable validation-only profile/matching adapter. Use aligned pre-discretization standardized deviation and momentum (x_std, dx_std) on identical subject-ROI/time support, regardless of observation family; verify sequence IDs/lengths/ROI order and preprocessing metadata. Primary candidate metric: state-conditional joint histogram on common development-defined bins and fixed smoothing with bounded Hellinger similarity (1 minus Hellinger distance). Freeze bins and hard/posterior assignment rule; aggregate by participant with prespecified weighting. Mean/variance moments are diagnostic; no age or ROI enrichment in matching. Fit Hungarian correspondence on development data only, report matched/off-diagonal contrast, valid coverage and weak/unmatched states under prespecified criteria. Treat insufficiently supported states as invalid, not silently exclude them from favorable averages. Validate identity, permutation, degeneracy and split leakage with unit tests.
 
 ### 02_threshold
-Sweep the two thresholds independently on development subjects only in both cohorts. Report symbol frequencies, entropy, effective symbol count, rare-symbol coverage and occupancy/switching summaries. Use prespecified adequacy gates, not maximum entropy or comparisons of categorical likelihood across encodings. Retain all candidates and rejection reasons.
+**Implemented (descriptive):** [run instructions](validation_02_threshold.md). Sweep the frozen two-dimensional threshold grid on development recordings only. Report joint/marginal symbol frequencies, entropy, effective symbol count, dominant/central fractions, within-ROI switching, and exact collapse/coverage indicators at pooled, recording and local levels. No HMM fitting, threshold ranking, assumed ideal distribution, subjective cutoff, or automatic rejection. All candidates retained with descriptive flags; formal adequacy and stability decisions belong to later prespecified gates.
 
 ### 03_model_order
 Primary comparison at fixed K=7 across matched subject-ROI models. Check state usage, fragmentation, distinctiveness, failures and model-order sensitivity (e.g. K=5–9). Evaluate held-out likelihood only within the same feature space and encoding using development splits; use training-only objective for starts. Use common validity criteria across families; no comparison of raw likelihood between encodings or families.

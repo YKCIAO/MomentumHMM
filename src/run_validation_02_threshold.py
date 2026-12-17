@@ -1,16 +1,11 @@
-"""Validation 02_threshold: Which deviation/momentum thresholds retain informative, non-degenerate observations?
+"""Validation 02: descriptive threshold characterization; no HMM fitting."""
+from pathlib import Path
+import sys
 
-Status: PLANNED — no experiment implemented.
-Dependencies: 00.
-Design: Sweep the two thresholds independently on development subjects only in both cohorts. Report symbol frequencies, entropy, effective symbol count, rare-symbol coverage and occupancy/switching summaries. Use prespecified adequacy gates, not maximum entropy or comparisons of categorical likelihood across encodings. Retain all candidates and rejection reasons.
-Planned outputs: threshold_grid.csv; symbol_frequencies.csv; admissible_thresholds.json; threshold heatmaps.
-Output namespace: validation_results/02_threshold/ (separate from main training).
-"""
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-
-def main():
-    raise NotImplementedError("Validation 02_threshold is a planned entry point; no results have been generated.")
-
+from src.validation.threshold import main
 
 if __name__ == "__main__":
     main()
