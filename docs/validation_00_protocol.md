@@ -28,6 +28,18 @@ association outcomes do not participate in selection.
 
 ## Run
 
+### PyCharm Run/Debug
+
+Edit `LOCAL_SETTINGS` at the top of `src/run_validation_00_protocol.py`:
+set the two cohort directories, verified age units and appropriate grouping
+columns (or explicitly confirmed independent IDs). Then run/debug the script
+with an empty Parameters field. All other settings are editable in the same
+block; `None` omits an option, and optional defaults remain unchanged.
+Explicit CLI arguments bypass the whole local block; the same parser and QC
+checks apply to both modes.
+
+### Command line
+
 From the repository root, replace the example paths and choose the correct age
 units. The example assumes both files already contain age in years and each
 recording ID represents an independent participant. Do not use the latter flag

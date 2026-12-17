@@ -10,6 +10,17 @@ itself a failure. No HMM is fitted and no age associations are computed.
 
 ## Run
 
+### PyCharm Run/Debug
+
+Set `LOCAL_SETTINGS["protocol_dir"]` at the top of
+`src/run_validation_02_threshold.py` to the actual 00 output directory. Set
+`output` only if a specific new results directory is desired; `local_details`
+controls optional compressed detail export. Run/debug with an empty Parameters
+field. Explicit CLI arguments bypass the whole local block. The frozen protocol
+remains the only threshold/preprocessing source.
+
+### Command line
+
 From the repository root, after running Validation 00:
 
 ```bash

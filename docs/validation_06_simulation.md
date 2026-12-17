@@ -8,6 +8,18 @@ The production pipeline and model APIs are unchanged. This validation does not r
 
 ## Run
 
+### PyCharm Run/Debug
+
+Edit `LOCAL_SETTINGS` in `src/run_validation_06_simulation.py` and run/debug with
+an empty Parameters field. The no-argument local configuration defaults to
+`quick=True` (smoke test); set it to `False` for the editable small development
+benchmark (10 subjects, 5 ROIs, 200 samples, 5 repetitions, 4 scenarios,
+3 SNR conditions and 3x3 threshold grid). Explicit CLI arguments bypass all
+local settings and retain the original parser defaults. `quick=True` overrides
+the listed dimensions/grid as described above; do not treat it as scientific evidence.
+
+### Command line
+
 From the repository root, in the project's Python environment:
 
 ```bash

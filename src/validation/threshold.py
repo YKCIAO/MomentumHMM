@@ -182,9 +182,11 @@ def analyze_cohort(raw, dev, cohort, support, grid, detail=None):
                             **summarize(subjects[g], "recording_"),
                             **summarize(local[g], "local_"),
                             missing_joint_categories=int((totals[g]==0).sum()),
-                            obvious_pooled_collapse=bool(pooled[6]),
-                            pooled_deviation_constant=bool(pooled[7]),
-                            pooled_momentum_constant=bool(pooled[8])))
+                            obvious_pooled_collapse=bool(pooled[6])))
+        # The named pooled metric fields already include both marginal collapse
+        # indicators; cast these to bool without passing duplicate dict keywords.
+        summary[-1].update(pooled_deviation_constant=bool(pooled[7]),
+                           pooled_momentum_constant=bool(pooled[8]))
         frequencies.extend(frequency_rows(base, totals[g]))
         for j in range(nr):
             roi_rows.append(dict(base, roi_index=j, **summarize(local[g, :, j], "recording_")))
