@@ -22,6 +22,7 @@ from src.utils.provenance import file_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ("timeseries.npy", "metadata.csv", "dataset.npz")
+MISSING_GENDER = {"", "nan", "none", "<na>", "unknown", "missing", "n/a", "na", "not available"}
 
 
 def digest_stream(stream):
@@ -51,7 +52,7 @@ def read_cohort(directory, name, age_unit, group_column, assume_independent,
         raise ValueError(f"{name}: expected numeric [subjects,{expected_rois},time], "
                          f"at least 4 subjects and 3 timepoints; got {raw.shape}, {raw.dtype}")
     # Strings preserve leading-zero identifiers and group IDs.
-    dtypes = {"ID": "string", "Gender": "string"}
+    dtypes = {"ID": "string", "Gender": "string", "Gender_raw": "string"}
     if group_column:
         dtypes[group_column] = "string"
     df = pd.read_csv(paths["metadata.csv"], dtype=dtypes)
@@ -64,6 +65,7 @@ def read_cohort(directory, name, age_unit, group_column, assume_independent,
     if not np.isfinite(age).all():
         raise ValueError(f"{name}: age contains nonfinite values.")
     gender = df.Gender.str.strip()
+    gender = gender.mask(gender.str.lower().isin(MISSING_GENDER))
     if group_column:
         if group_column not in df:
             raise ValueError(f"{name}: group column not found: {group_column}")
@@ -77,20 +79,45 @@ def read_cohort(directory, name, age_unit, group_column, assume_independent,
                          "confirm one independent participant per ID.")
     # The converter stores object arrays for ID/Gender; only open trusted local bundles.
     with np.load(paths["dataset.npz"], allow_pickle=True) as bundle:
-        if not {"id","age","gender","timeseries"} <= set(bundle.files):
-            raise ValueError(f"{name}: dataset.npz missing required members.")
+        if not {"id","age","timeseries"} <= set(bundle.files):
+            raise ValueError(f"{name}: dataset.npz missing id, age or timeseries.")
+        if "gender" not in bundle.files and "gender_raw" not in bundle.files:
+            raise ValueError(f"{name}: dataset.npz missing gender or gender_raw.")
         if not np.array_equal(ids.astype(str).to_numpy(), np.asarray(bundle["id"]).astype(str)):
             raise ValueError(f"{name}: metadata IDs/order disagree with dataset.npz.")
         bundled_age = np.asarray(bundle["age"], dtype=float)
         if bundled_age.shape != age.shape or not np.allclose(age, bundled_age, rtol=1e-12, atol=1e-10):
             raise ValueError(f"{name}: ages disagree with dataset.npz.")
-        bg = pd.Series(np.asarray(bundle["gender"]).astype(str)).str.strip()
-        # Missing gender is recorded; compare converter's common missing-value forms.
-        missing = {"", "nan", "none", "<na>"}
-        normalize = lambda values: values.astype("string").fillna("").str.lower().map(
-            lambda v: "" if v in missing else v)
-        if not np.array_equal(normalize(gender).to_numpy(), normalize(bg).to_numpy()):
-            raise ValueError(f"{name}: gender metadata disagree with dataset.npz.")
+        # Compare like-for-like fields. The OASIS converter stores the raw
+        # labels and numeric codes separately; do not infer a code-to-sex mapping.
+        def normalize(values):
+            return values.astype("string").fillna("").str.strip().str.lower().map(
+                lambda v: "" if v in MISSING_GENDER else v)
+
+        if "gender" in bundle.files:
+            gender_key, csv_gender_key = "gender", "Gender"
+        else:
+            gender_key, csv_gender_key = "gender_raw", "Gender_raw"
+            if csv_gender_key not in df:
+                raise ValueError(f"{name}: dataset.npz gender_raw requires metadata.csv Gender_raw.")
+        bundled_gender = np.asarray(bundle[gender_key])
+        if bundled_gender.shape != (len(df),) or not np.array_equal(
+                normalize(df[csv_gender_key]).to_numpy(),
+                normalize(pd.Series(bundled_gender.astype(str))).to_numpy()):
+            raise ValueError(f"{name}: {csv_gender_key} metadata disagree with dataset.npz {gender_key}.")
+        gender_verified_fields = [gender_key]
+        if gender_key == "gender_raw":
+            has_code = "gender_code" in bundle.files
+            if has_code != ("Gender_code" in df):
+                raise ValueError(f"{name}: gender_code must have a matching Gender_code column.")
+            if has_code:
+                csv_code = pd.to_numeric(df.Gender_code, errors="raise").to_numpy(dtype=float)
+                npz_code = np.asarray(bundle["gender_code"], dtype=float)
+                if (npz_code.shape != csv_code.shape or np.isinf(csv_code).any()
+                        or np.isinf(npz_code).any()
+                        or not np.array_equal(csv_code, npz_code, equal_nan=True)):
+                    raise ValueError(f"{name}: Gender_code metadata disagree with dataset.npz gender_code.")
+                gender_verified_fields.append("gender_code")
     digest = file_digest(paths["timeseries.npy"])
     with zipfile.ZipFile(paths["dataset.npz"]) as bundle:
         with bundle.open("timeseries.npy") as member:
@@ -125,6 +152,8 @@ def read_cohort(directory, name, age_unit, group_column, assume_independent,
         source_tr_seconds=float(tr), duration_seconds=float(raw.shape[-1]*tr),
         age_input_unit=age_unit, group_column=group_column or "ID",
         independent_ids_assumed=not bool(group_column), bundle_order_verified=True,
+        gender_verified_fields=gender_verified_fields, gender_summary_column="Gender",
+        missing_gender_recordings=int(gender.isna().sum()),
         eligible_recordings=int(qc.eligible.sum()), excluded_recordings=int((~qc.eligible).sum()),
         eligible_groups=int(qc.loc[qc.eligible,"group_id"].nunique()),
         raw_age_min_years=float(ages.min()), raw_age_max_years=float(ages.max()),

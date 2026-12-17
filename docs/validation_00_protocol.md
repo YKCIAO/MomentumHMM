@@ -10,7 +10,16 @@ Each cohort directory must contain the three outputs of ConvertMat2Npy.py:
 
 - timeseries.npy, shape [recording, ROI, time]
 - metadata.csv, columns ID, Age, Gender; optional participant/family group column
-- dataset.npz, matching id, age, gender and timeseries members
+- dataset.npz, matching id, age and timeseries members, plus either `gender`
+  (matched against CSV `Gender`) or the OASIS-style `gender_raw` (matched
+  against CSV `Gender_raw`). In the latter format, if `gender_code` is
+  present it must match CSV `Gender_code` record by record (including missing
+  values). Both formats retain CSV `Gender` as the descriptive balance label;
+  the code-to-label mapping is not inferred. Verified gender fields are recorded
+  in the cohort manifest. Blank/missing/unknown gender labels are reported as
+  missing (including when all recordings have missing gender). This does not
+  exclude recordings, because splitting uses age and participant groups, not
+  gender. No sex/gender values are imputed.
 
 Only open trusted locally generated bundles: the existing converter stores ID
 and gender object arrays. The implementation uses a memory-mapped NPY and

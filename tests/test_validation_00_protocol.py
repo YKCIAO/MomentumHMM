@@ -23,7 +23,68 @@ def fixture(path, seed, months=False):
     pd.DataFrame(dict(ID=ids,Age=age,Gender=gender,Family=family)).to_csv(path/"metadata.csv",index=False)
 
 
+def oasis_fixture(path, seed, months=False, missing=False):
+    fixture(path, seed, months=months)
+    with np.load(path/"dataset.npz", allow_pickle=True) as data:
+        contents = {key: data[key] for key in data.files}
+    labels = contents.pop("gender")
+    raw = np.where(labels == "F", "Female", "Male").astype(object)
+    code = np.where(labels == "F", 0., 1.)
+    if missing:
+        raw = np.full(len(labels), None, dtype=object)
+        code = np.full(len(labels), np.nan)
+    np.savez_compressed(path/"dataset.npz", **contents, gender_raw=raw, gender_code=code)
+    tab = pd.read_csv(path/"metadata.csv", dtype={"ID": str})
+    tab["Gender_raw"] = raw
+    tab["Gender_code"] = code
+    if missing:
+        tab["Gender"] = "Unknown"
+    tab.to_csv(path/"metadata.csv", index=False)
+
+
 class ProtocolTests(unittest.TestCase):
+    def test_oasis_gender_format(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"data"; oasis_fixture(p, 42)
+            qc, meta = read_cohort(p, "OASIS", "years", "Family", False, 3, 2.2)
+            self.assertEqual(meta["gender_verified_fields"], ["gender_raw", "gender_code"])
+            self.assertEqual(qc.gender.iloc[0], "F")
+
+    def test_oasis_all_gender_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"data"; oasis_fixture(p, 42, missing=True)
+            qc, meta = read_cohort(p, "OASIS", "years", "Family", False, 3, 2.2)
+            self.assertTrue(qc.gender.isna().all())
+            self.assertEqual(meta["missing_gender_recordings"], len(qc))
+            self.assertEqual(meta["eligible_recordings"], 11)
+            self.assertEqual(len(split_groups(qc, .3, 99, 10)), len(qc))
+
+    def test_oasis_gender_raw_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"data"; oasis_fixture(p, 42)
+            tab = pd.read_csv(p/"metadata.csv", dtype={"ID": str})
+            tab.loc[1, "Gender_raw"] = "Female"
+            tab.to_csv(p/"metadata.csv", index=False)
+            with self.assertRaisesRegex(ValueError, "Gender_raw metadata disagree"):
+                read_cohort(p, "OASIS", "years", "Family", False, 3, 2.2)
+
+    def test_oasis_gender_code_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"data"; oasis_fixture(p, 42)
+            tab = pd.read_csv(p/"metadata.csv", dtype={"ID": str})
+            tab.loc[1, "Gender_code"] = 0
+            tab.to_csv(p/"metadata.csv", index=False)
+            with self.assertRaisesRegex(ValueError, "Gender_code metadata disagree"):
+                read_cohort(p, "OASIS", "years", "Family", False, 3, 2.2)
+
+    def test_oasis_gender_missing_column(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"data"; oasis_fixture(p, 42)
+            tab = pd.read_csv(p/"metadata.csv", dtype={"ID": str})
+            tab.drop(columns="Gender_raw").to_csv(p/"metadata.csv", index=False)
+            with self.assertRaisesRegex(ValueError, "requires metadata.csv Gender_raw"):
+                read_cohort(p, "OASIS", "years", "Family", False, 3, 2.2)
+
     def test_grouped_split_and_qc(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"data";fixture(p,42,months=True)
@@ -57,7 +118,7 @@ class ProtocolTests(unittest.TestCase):
 
     def test_integration_pending_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base=Path(tmp);fixture(base/"hcp",1);fixture(base/"oasis",2,months=True)
+            base=Path(tmp);fixture(base/"hcp",1);oasis_fixture(base/"oasis",2,months=True,missing=True)
             out=base/"result"
             args=parse_args(["--hcp-dir",str(base/"hcp"),"--oasis-dir",str(base/"oasis"),
                 "--hcp-age-unit","years","--oasis-age-unit","months",
@@ -69,6 +130,8 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(p["split_status"],"frozen")
             self.assertEqual(p["rules"]["simulation_policy"],"deferred")
             self.assertEqual(p["settings"]["age_weight"],0)
+            self.assertEqual(p["cohorts"][1]["gender_verified_fields"], ["gender_raw", "gender_code"])
+            self.assertEqual(p["cohorts"][1]["missing_gender_recordings"], 12)
             s=pd.read_csv(out/"subject_splits.csv",dtype={"ID":str})
             self.assertEqual(len(s),24)
             self.assertEqual((s.split=="excluded").sum(),2)
