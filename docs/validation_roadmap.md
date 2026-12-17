@@ -1,6 +1,6 @@
 # MomentumHMM validation roadmap
 
-**Status: Validation 00, 01 and 02 implemented; Validation 06 pilot implemented but deferred.** Remaining validation entry points are scaffolds and intentionally raise NotImplementedError. See [Validation 00 protocol guide](validation_00_protocol.md). No scientific results or claims of superiority have been established. See [Validation 06 implementation and run guide](validation_06_simulation.md). Keep core preprocessing, HMM fitting, decoding, state metrics and mapping unchanged; implement validation adapters separately. Implemented entries retain their names and output namespaces. See [Validation 02 guide](validation_02_threshold.md). Pending entries are renumbered in dependency order; 06 remains an optional side experiment.
+**Status: Validation 00–03 implemented; Validation 06 pilot implemented but deferred.** Remaining validation entry points are scaffolds and intentionally raise NotImplementedError. See [Validation 00 protocol guide](validation_00_protocol.md). No scientific results or claims of superiority have been established. See [Validation 06 implementation and run guide](validation_06_simulation.md). Keep core preprocessing, HMM fitting, decoding, state metrics and mapping unchanged; implement validation adapters separately. Implemented entries retain their names and output namespaces. See [Validation 02 guide](validation_02_threshold.md). Pending entries are renumbered in dependency order; 06 remains an optional side experiment.
 
 ## Scientific question
 
@@ -44,7 +44,7 @@ Recommended implementation order: 00 → 01 → 02 → 03 → 04 → 05 → 07 �
 | `run_validation_00_protocol.py` | Freeze the validation protocol before any new analysis. | none | protocol.json; subject_splits.csv; dataset_qc.csv; subject_qc.csv; split_balance.csv |
 | `run_validation_01_common_state_profiles.py` | Can all model families be compared using the same continuous state representation? | 00 | profile_specification.json; state_profiles.npz; similarity_matrix.csv; state_matches.csv; profile_qc.csv; synthetic_checks.csv |
 | `run_validation_02_threshold.py` | How do thresholds affect the symbolic observation space? | 00 | threshold_grid.csv; symbol_frequencies.csv; subject_quality.csv; roi_quality.csv; threshold_assessment.json; heatmaps |
-| `run_validation_03_model_order.py` | How much latent complexity is supported without degeneration? | 00, 02 | cv_fold_metrics.csv; model_order_summary.csv; state_quality.csv; likelihood curves |
+| `run_validation_03_model_order.py` | How much latent complexity is supported without degeneration? | 00, 01, 02 | cv_fold_metrics.csv; model_order_summary.csv; state_quality.csv; fit_starts.csv; fold_manifest.csv; likelihood curves |
 | `run_validation_04_seed_stability.py` | Are the states reliable under different initializations in each cohort? | 00, 01, 02, 03 | seed_runs.csv; state_matches.csv; stability_summary.csv; paired_differences.csv |
 | `run_validation_05_split_half.py` | Is within-cohort state reproducibility non-inferior to Gaussian HMM? | 00, 01, 02, 03, 04 | split_manifest.csv; state_matches.csv; split_stability.csv; noninferiority_results.csv |
 | `run_validation_06_simulation.py` | Can the candidate recover known dynamics without inventing evidence for discrete regimes? | 00, 02 | simulation_manifest.csv; recovery_metrics.csv; null_process_metrics.csv; validity_gate.csv |
@@ -74,6 +74,8 @@ Declare paired model families, cohort roles and subject-grouped development/test
 **Implemented (descriptive):** [run instructions](validation_02_threshold.md). Sweep the frozen two-dimensional threshold grid on development recordings only. Report joint/marginal symbol frequencies, entropy, effective symbol count, dominant/central fractions, within-ROI switching, and exact collapse/coverage indicators at pooled, recording and local levels. No HMM fitting, threshold ranking, assumed ideal distribution, subjective cutoff, or automatic rejection. All candidates retained with descriptive flags; formal adequacy and stability decisions belong to later prespecified gates.
 
 ### 03_model_order
+**Implemented (development-only, descriptive grouped CV):** [run instructions](validation_03_model_order.md). The PyCharm entry supports a budget-only preview and frozen-grid subsets; fit M1, M2 and M4, retain failed fits, and use 01 for within-model separation. No formal K or threshold lock here.
+
 Primary comparison at fixed K=7 across matched subject-ROI models. Check state usage, fragmentation, distinctiveness, failures and model-order sensitivity (e.g. K=5–9). Evaluate held-out likelihood only within the same feature space and encoding using development splits; use training-only objective for starts. Use common validity criteria across families; no comparison of raw likelihood between encodings or families.
 
 ### 04_seed_stability

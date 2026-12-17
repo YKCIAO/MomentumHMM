@@ -1,16 +1,31 @@
-"""Validation 03_model_order: How much latent complexity is supported without degeneration?
+"""Validation 03: development-only model-order sensitivity.
 
-Status: PLANNED — no experiment implemented.
-Dependencies: 00, 02.
-Design: Primary comparison at fixed K=7 across matched subject-ROI models. Check state usage, fragmentation, distinctiveness, failures and model-order sensitivity (e.g. K=5–9). Evaluate held-out likelihood only within the same feature space and encoding using development splits; use training-only objective for starts. Use common validity criteria across families; no comparison of raw likelihood between encodings or families.
-Planned outputs: cv_fold_metrics.csv; model_order_summary.csv; state_quality.csv; likelihood curves.
-Output namespace: validation_results/03_model_order/ (separate from main training).
+Edit LOCAL_SETTINGS and Run/Debug in PyCharm; CLI args bypass this block.
 """
+from pathlib import Path
+import sys
 
+if __package__ in (None, ""):
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
-def main():
-    raise NotImplementedError("Validation 03_model_order is a planned entry point; no results have been generated.")
+from src.validation.model_order import main
+from src.validation.entry_args import resolve_argv
 
+LOCAL_SETTINGS = {
+    "protocol_dir": None,  # required: Validation 00 output directory
+    "threshold_dir": None, # required: corresponding Validation 02 output directory
+    "output": None,        # new directory; None generates a timestamp
+
+    # None uses the full frozen grid. Use [7] for the initial fixed-K run.
+    "k_values": None,
+    "deviation_grid": None,  # optional subset of frozen thresholds
+    "momentum_grid": None,
+
+    "folds": 2,    # grouped inner CV on development data only
+    "threads": 1,
+    "max_fits": 200,
+    "dry_run": True,  # Preview first; set False to fit models.
+}
 
 if __name__ == "__main__":
-    main()
+    main(resolve_argv(LOCAL_SETTINGS))
