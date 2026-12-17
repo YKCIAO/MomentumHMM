@@ -33,6 +33,15 @@ expensive on the real subject-ROI sequences. Start with fixed K; broaden the
 grid separately if computationally feasible. Explicit CLI arguments bypass
 local settings. The ROI order must be confirmed in 00 before real fitting.
 
+To reduce the pilot budget, set `cohorts=["OASIS"]` or `cohorts=["HCP"]`
+(or CLI `--cohorts OASIS`). Default None runs both. One selected cohort
+halves the planned fits; e.g., three K values, one threshold pair, two folds
+and one frozen start require 18 fits. The original two-cohort 00/02 files
+remain valid; no protocol regeneration is necessary for cohort selection.
+The selected cohort retains exactly the same inner folds as in a dual-cohort
+run. Only the selected cohort signals are processed; the manifest marks
+single-cohort results as partial, never joint evidence.
+
 ## Design
 
 - Verify frozen protocol and split hashes and 02 assessment identity. Both

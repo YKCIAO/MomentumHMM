@@ -133,6 +133,27 @@ class ModelOrderTests(unittest.TestCase):
             self.assertEqual(len(pd.read_csv(out/"state_quality.csv")),12*7)
             self.assertEqual(len(list((out/"selected_models").glob("*.npz"))),12)
             self.assertEqual(len(pd.read_csv(out/"model_order_summary.csv")),6)
+            self.assertEqual(m["cohorts"],["HCP","OASIS"])
+            self.assertTrue(m["complete_cohort_scope"])
+            # Run only OASIS with exactly the same folds as the dual-cohort run.
+            single_cli=cli.copy(); single_cli[single_cli.index("--output")+1]=str(root/"single")
+            single_cli += ["--cohorts","OASIS","--max-fits","6"]
+            with patch.dict(sys.modules,{"src.hmm.model":fake_module}),patch("src.validation.model_order.fit_one",side_effect=fake_fit) as fitter:
+                single=run(parse_args(single_cli))
+                self.assertEqual(fitter.call_count,6)
+            sm=json.loads((single/"model_order_manifest.json").read_text())
+            self.assertEqual(sm["cohorts"],["OASIS"])
+            self.assertEqual(sm["planned_fits"],6)
+            self.assertFalse(sm["complete_cohort_scope"])
+            self.assertFalse(sm["complete_validation_scope"])
+            self.assertEqual(sm["validation_scope"],"partial")
+            sf=pd.read_csv(single/"fold_manifest.csv",dtype={"ID":str,"group_id":str})
+            pd.testing.assert_frame_equal(sf,f.loc[f.cohort=="OASIS"].reset_index(drop=True))
+            sdf=pd.read_csv(single/"cv_fold_metrics.csv")
+            self.assertEqual(set(sdf.cohort),{"OASIS"})
+            self.assertEqual(len(sdf),6)
+            with self.assertRaisesRegex(ValueError,"nonempty unique subset"):
+                run(parse_args(cli+["--cohorts","OASIS","OASIS","--dry-run"]))
 
     def test_actual_fit_if_installed(self):
         try:

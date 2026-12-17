@@ -16,6 +16,8 @@ LOCAL_SETTINGS = {
     "threshold_dir": None, # required: corresponding Validation 02 output directory
     "output": None,        # new directory; None generates a timestamp
 
+    "cohorts": None,       # None: both; ["OASIS"] or ["HCP"]: one cohort
+
     # None uses the full frozen grid. Use [7] for the initial fixed-K run.
     "k_values": None,
     "deviation_grid": None,  # optional subset of frozen thresholds

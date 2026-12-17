@@ -273,11 +273,22 @@ def run(args):
     seeds=settings["fit_seeds"][:settings["starts"]]
     if len(seeds)!=settings["starts"] or len(set(seeds))!=len(seeds):
         raise ValueError("Invalid frozen fit-seed budget.")
-    cohorts=protocol["cohorts"]
+    frozen_cohorts=protocol["cohorts"]
+    frozen_names=[info["cohort"] for info in frozen_cohorts]
+    requested=frozen_names if args.cohorts is None else list(args.cohorts)
+    if not requested or len(set(requested))!=len(requested) or not set(requested).issubset(set(frozen_names)):
+        raise ValueError("Cohorts must be a nonempty unique subset of the frozen cohorts.")
+    # Preserve the frozen cohort index when deriving fold seeds, so a cohort
+    # has exactly the same folds whether run alone or alongside the other.
+    cohorts=[info for info in frozen_cohorts if info["cohort"] in requested]
+    selected_names=[info["cohort"] for info in cohorts]
+    complete_cohort_scope=set(selected_names)==set(frozen_names)
     plans=[]
     fold_rows=[]
-    for i,info in enumerate(cohorts):
+    for i,info in enumerate(frozen_cohorts):
         name=info["cohort"]
+        if name not in selected_names:
+            continue
         dev=splits[(splits.cohort==name)&(splits.split=="development")].sort_values("array_index").reset_index(drop=True)
         if dev.empty or not dev.eligible.astype(str).str.lower().eq("true").all():
             raise ValueError("Missing or invalid development recordings.")
@@ -290,6 +301,7 @@ def run(args):
                 fold_rows.extend(dict(cohort=name,fold=j,role=role,ID=str(dev.ID.iloc[q]),
                     group_id=str(dev.group_id.iloc[q]),array_index=int(dev.array_index.iloc[q])) for q in idx)
     nfits=len(cohorts)*args.folds*len(candidates)*len(seeds)
+    print(f"Selected cohorts: {selected_names}; scope: {'full' if complete_cohort_scope and complete else 'partial'}",flush=True)
     print(f"Planned fits: {len(cohorts)} cohorts x {args.folds} folds x {len(candidates)} candidates x {len(seeds)} starts = {nfits}",flush=True)
     for info,dev,folds in plans:
         print(f"{info['cohort']}: {len(dev)} development recordings; "
@@ -385,7 +397,10 @@ def run(args):
             temporal_support=protocol["temporal_support"],fit_settings={k:settings[k] for k in ("n_iter","tol","gaussian_covariance_type","gaussian_min_covar")},
             min_state_fo=protocol["rules"]["min_state_fo"],short_mdt_threshold_samples=protocol["rules"]["short_mdt_threshold_samples"],
             fit_seeds=seeds,planned_fits=nfits,attempted_fits=len(starts),successful_fold_runs=int(frame.status.eq("ok").sum()),
-            cohort_count=len(cohorts),threads=args.threads,primary_k=settings["primary_k"],
+            cohort_count=len(cohorts),cohorts=selected_names,complete_cohort_scope=complete_cohort_scope,
+            complete_validation_scope=complete_cohort_scope and complete,
+            validation_scope="full" if complete_cohort_scope and complete else "partial",
+            threads=args.threads,primary_k=settings["primary_k"],
             split="development_only",selection_performed=False,model_order_decision="not_assessed",
             note="Likelihood comparisons only within the identical model family/cohort/threshold. No age or reserved-test selection.")
         (tmp/"model_order_manifest.json").write_text(json.dumps(manifest,indent=2,allow_nan=False),encoding="utf-8")
@@ -401,6 +416,7 @@ def parse_args(argv=None):
     p.add_argument("--protocol-dir",type=Path,required=True)
     p.add_argument("--threshold-dir",type=Path,required=True)
     p.add_argument("--output",type=Path)
+    p.add_argument("--cohorts",choices=["HCP","OASIS"],nargs="+",help="Subset of frozen cohorts; default both")
     p.add_argument("--k-values",type=int,nargs="+")
     p.add_argument("--deviation-grid",type=float,nargs="+")
     p.add_argument("--momentum-grid",type=float,nargs="+")
